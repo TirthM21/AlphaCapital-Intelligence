@@ -1000,8 +1000,8 @@
     "in_earnings_season": true
   },
   "ELIN.NS": {
-    "last_updated": "2026-07-15T13:34:12.833455",
-    "in_earnings_season": true
+    "last_updated": "2026-12-01T01:01:03.949930",
+    "in_earnings_season": false
   },
   "EMAMILTD.NS": {
     "last_updated": "2026-11-09T22:02:14.478547",
@@ -1120,8 +1120,8 @@
     "in_earnings_season": true
   },
   "FOODSIN.NS": {
-    "last_updated": "2026-07-22T13:41:20.767796",
-    "in_earnings_season": true
+    "last_updated": "2026-12-01T01:02:29.827574",
+    "in_earnings_season": false
   },
   "FORTIS.NS": {
     "last_updated": "2026-11-11T19:20:56.755165",
@@ -1292,8 +1292,8 @@
     "in_earnings_season": true
   },
   "GOYALALUM.NS": {
-    "last_updated": "2026-05-11T14:50:21.180749",
-    "in_earnings_season": true
+    "last_updated": "2026-12-01T01:04:09.034333",
+    "in_earnings_season": false
   },
   "GPIL.NS": {
     "last_updated": "2026-11-11T19:22:34.746038",
@@ -3156,8 +3156,8 @@
     "in_earnings_season": true
   },
   "SCHAEFFLER.NS": {
-    "last_updated": "2026-05-11T15:08:05.431351",
-    "in_earnings_season": true
+    "last_updated": "2026-12-01T01:23:39.055956",
+    "in_earnings_season": false
   },
   "SCHNEIDER.NS": {
     "last_updated": "2026-11-13T19:37:41.224550",
@@ -4484,8 +4484,8 @@
     "in_earnings_season": true
   },
   "CENTENKA.NS": {
-    "last_updated": "2026-08-14T12:59:17.849953",
-    "in_earnings_season": true
+    "last_updated": "2026-12-01T00:57:18.780724",
+    "in_earnings_season": false
   },
   "DJML.NS": {
     "last_updated": "2026-08-14T13:01:52.796968",
@@ -5068,8 +5068,8 @@
     "in_earnings_season": true
   },
   "SPAL.NS": {
-    "last_updated": "2026-08-14T13:25:44.069231",
-    "in_earnings_season": true
+    "last_updated": "2026-12-01T01:26:07.089798",
+    "in_earnings_season": false
   },
   "TBOTEK.NS": {
     "last_updated": "2026-11-13T19:42:30.338929",
@@ -5448,8 +5448,8 @@
     "in_earnings_season": true
   },
   "OMINFRAL.NS": {
-    "last_updated": "2026-08-12T13:20:20.116077",
-    "in_earnings_season": true
+    "last_updated": "2026-12-01T01:17:26.894133",
+    "in_earnings_season": false
   },
   "SGMART.NS": {
     "last_updated": "2026-11-13T19:38:10.334146",
@@ -6745,6 +6745,14 @@
   },
   "DODLA.NS": {
     "last_updated": "2026-11-27T20:44:39.528133",
+    "in_earnings_season": false
+  },
+  "BALKRISHNA.NS": {
+    "last_updated": "2026-12-01T00:54:35.784766",
+    "in_earnings_season": false
+  },
+  "INTERARCH.NS": {
+    "last_updated": "2026-12-01T01:07:56.772264",
     "in_earnings_season": false
   }
 }
