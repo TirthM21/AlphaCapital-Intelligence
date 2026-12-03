@@ -624,8 +624,8 @@
     "in_earnings_season": true
   },
   "CARRARO.NS": {
-    "last_updated": "2026-08-14T12:59:02.695584",
-    "in_earnings_season": true
+    "last_updated": "2026-12-03T14:27:27.156593",
+    "in_earnings_season": false
   },
   "CARTRADE.NS": {
     "last_updated": "2026-11-13T19:11:11.090899",
@@ -6316,7 +6316,7 @@
     "in_earnings_season": true
   },
   "HATSUN.NS": {
-    "last_updated": "2026-09-02T16:03:46.736649",
+    "last_updated": "2026-12-03T14:35:34.501680",
     "in_earnings_season": false
   },
   "PAR.NS": {
@@ -6757,6 +6757,10 @@
   },
   "CORONA.NS": {
     "last_updated": "2026-12-02T10:06:43.600724",
+    "in_earnings_season": false
+  },
+  "SUKHJITS.NS": {
+    "last_updated": "2026-12-03T14:57:26.523882",
     "in_earnings_season": false
   }
 }
