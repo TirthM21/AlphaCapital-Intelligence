@@ -876,8 +876,8 @@
     "in_earnings_season": true
   },
   "DENTA.NS": {
-    "last_updated": "2026-08-14T13:01:26.872680",
-    "in_earnings_season": true
+    "last_updated": "2026-12-04T20:23:07.631498",
+    "in_earnings_season": false
   },
   "DEVIT.NS": {
     "last_updated": "2026-05-11T14:46:05.502863",
@@ -1480,8 +1480,8 @@
     "in_earnings_season": true
   },
   "HINDWAREAP.NS": {
-    "last_updated": "2026-07-15T13:38:50.058360",
-    "in_earnings_season": true
+    "last_updated": "2026-12-04T20:29:34.573394",
+    "in_earnings_season": false
   },
   "HINDZINC.NS": {
     "last_updated": "2026-11-09T22:07:07.494270",
@@ -4096,8 +4096,8 @@
     "in_earnings_season": true
   },
   "PAVNAIND.NS": {
-    "last_updated": "2026-08-06T14:17:13.300228",
-    "in_earnings_season": true
+    "last_updated": "2026-12-04T20:42:10.605775",
+    "in_earnings_season": false
   },
   "RPSGVENT.NS": {
     "last_updated": "2026-11-16T22:03:22.745886",
@@ -6761,6 +6761,18 @@
   },
   "SUKHJITS.NS": {
     "last_updated": "2026-12-03T14:57:26.523882",
+    "in_earnings_season": false
+  },
+  "FORCEMOT.NS": {
+    "last_updated": "2026-12-04T20:26:04.506797",
+    "in_earnings_season": false
+  },
+  "INTENTECH.NS": {
+    "last_updated": "2026-12-04T20:31:29.706119",
+    "in_earnings_season": false
+  },
+  "ORIENTALTL.NS": {
+    "last_updated": "2026-12-04T20:41:18.756279",
     "in_earnings_season": false
   }
 }

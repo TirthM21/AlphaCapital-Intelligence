@@ -1,0 +1,22 @@
+{
+  "data": {
+    "ticker": "INTENTECH.NS",
+    "fetch_date": "2026-12-04T20:31:29.704105",
+    "quarterly_revenue": {
+      "2025-03-31 00:00:00": NaN,
+      "2025-06-30 00:00:00": 305179000.0,
+      "2025-09-30 00:00:00": NaN,
+      "2025-12-31 00:00:00": 333031000.0,
+      "2026-03-31 00:00:00": 281303000.0,
+      "2026-06-30 00:00:00": 301226000.0,
+      "2026-09-30 00:00:00": 260580000.0
+    },
+    "revenue_qoq_change": -13.493523135453115,
+    "revenue_yoy_change": null,
+    "gross_margin": 25.98,
+    "margin_change": 8.38,
+    "operating_margin": -0.16,
+    "inventory_breakdown_available": false
+  },
+  "fetched_at": "2026-12-04T20:31:29.704989"
+}
