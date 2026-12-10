@@ -68,8 +68,8 @@
     "in_earnings_season": true
   },
   "ACCURACY.NS": {
-    "last_updated": "2026-05-11T14:37:45.113846",
-    "in_earnings_season": true
+    "last_updated": "2026-12-10T02:09:45.060604",
+    "in_earnings_season": false
   },
   "ACE.NS": {
     "last_updated": "2026-11-13T19:04:29.249306",
@@ -240,8 +240,8 @@
     "in_earnings_season": true
   },
   "APTECHT.NS": {
-    "last_updated": "2026-05-11T14:39:43.513292",
-    "in_earnings_season": true
+    "last_updated": "2026-12-10T02:12:02.313428",
+    "in_earnings_season": false
   },
   "APTUS.NS": {
     "last_updated": "2026-11-11T19:11:03.653965",
@@ -948,8 +948,8 @@
     "in_earnings_season": true
   },
   "DSSL.NS": {
-    "last_updated": "2026-05-11T14:46:52.324897",
-    "in_earnings_season": true
+    "last_updated": "2026-12-10T02:19:53.375523",
+    "in_earnings_season": false
   },
   "DWARKESH.NS": {
     "last_updated": "2026-11-13T19:14:37.239021",
@@ -1068,8 +1068,8 @@
     "in_earnings_season": true
   },
   "EVEREADY.NS": {
-    "last_updated": "2026-08-14T13:03:27.864768",
-    "in_earnings_season": true
+    "last_updated": "2026-12-10T02:21:17.965291",
+    "in_earnings_season": false
   },
   "EXICOM.NS": {
     "last_updated": "2026-11-13T19:16:02.188168",
@@ -2156,8 +2156,8 @@
     "in_earnings_season": true
   },
   "MANAKSTEEL.NS": {
-    "last_updated": "2026-08-12T13:16:29.907704",
-    "in_earnings_season": true
+    "last_updated": "2026-12-10T02:32:38.310259",
+    "in_earnings_season": false
   },
   "MANALIPETC.NS": {
     "last_updated": "2026-11-13T19:27:15.339726",
@@ -2984,8 +2984,8 @@
     "in_earnings_season": true
   },
   "ROSSARI.NS": {
-    "last_updated": "2026-07-15T13:53:19.987079",
-    "in_earnings_season": true
+    "last_updated": "2026-12-10T02:41:33.128387",
+    "in_earnings_season": false
   },
   "ROSSTECH.NS": {
     "last_updated": "2026-11-13T19:36:03.419790",
