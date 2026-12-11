@@ -4532,8 +4532,8 @@
     "in_earnings_season": true
   },
   "RAMCOSYS.NS": {
-    "last_updated": "2026-08-14T13:21:00.948756",
-    "in_earnings_season": true
+    "last_updated": "2026-12-11T05:38:37.114416",
+    "in_earnings_season": false
   },
   "TAJGVK.NS": {
     "last_updated": "2026-11-13T19:42:07.453129",
@@ -6777,6 +6777,14 @@
   },
   "DOLLEX.NS": {
     "last_updated": "2026-12-08T01:16:15.799312",
+    "in_earnings_season": false
+  },
+  "FRACTAL.NS": {
+    "last_updated": "2026-12-11T05:20:07.944999",
+    "in_earnings_season": false
+  },
+  "KWIL.NS": {
+    "last_updated": "2026-12-11T05:29:06.171895",
     "in_earnings_season": false
   }
 }

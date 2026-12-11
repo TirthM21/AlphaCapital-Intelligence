@@ -1,0 +1,13 @@
+{
+  "data": {
+    "ticker": "KWIL.NS",
+    "fetch_date": "2026-12-11T05:29:06.170497",
+    "quarterly_inventory": {
+      "2026-03-31 00:00:00": 3033000000.0,
+      "2026-09-30 00:00:00": 1376000000.0
+    },
+    "inventory_qoq_change": -54.63,
+    "inventory_breakdown_available": false
+  },
+  "fetched_at": "2026-12-11T05:29:06.170871"
+}
