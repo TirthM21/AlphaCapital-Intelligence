@@ -4192,7 +4192,7 @@
     "in_earnings_season": true
   },
   "VGL.NS": {
-    "last_updated": "2026-09-11T16:23:17.810970",
+    "last_updated": "2026-12-12T05:40:00.707196",
     "in_earnings_season": false
   },
   "ZIMLAB.NS": {
@@ -5496,12 +5496,12 @@
     "in_earnings_season": true
   },
   "DBSTOCKBRO.NS": {
-    "last_updated": "2026-07-30T13:54:08.610999",
-    "in_earnings_season": true
+    "last_updated": "2026-12-12T05:07:25.484850",
+    "in_earnings_season": false
   },
   "GOLDTECH.NS": {
-    "last_updated": "2026-07-23T13:56:11.055565",
-    "in_earnings_season": true
+    "last_updated": "2026-12-12T05:12:24.656826",
+    "in_earnings_season": false
   },
   "SHRINGARMS.NS": {
     "last_updated": "2026-11-13T19:38:58.341565",
@@ -5572,8 +5572,8 @@
     "in_earnings_season": true
   },
   "SHRADHA.NS": {
-    "last_updated": "2026-07-22T14:01:36.175175",
-    "in_earnings_season": true
+    "last_updated": "2026-12-12T05:33:08.661132",
+    "in_earnings_season": false
   },
   "SUPREMEIND.NS": {
     "last_updated": "2026-11-11T19:45:44.368487",
@@ -6785,6 +6785,10 @@
   },
   "KWIL.NS": {
     "last_updated": "2026-12-11T05:29:06.171895",
+    "in_earnings_season": false
+  },
+  "AYE.NS": {
+    "last_updated": "2026-12-12T05:02:28.351419",
     "in_earnings_season": false
   }
 }
