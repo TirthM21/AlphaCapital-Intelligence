@@ -1,0 +1,14 @@
+{
+  "data": {
+    "ticker": "MADHUCON.NS",
+    "fetch_date": "2026-12-16T21:04:24.608220",
+    "quarterly_inventory": {
+      "2025-03-31 00:00:00": 18001000.0,
+      "2025-09-30 00:00:00": 17298000.0,
+      "2026-03-31 00:00:00": 17298000.0
+    },
+    "inventory_qoq_change": 0.0,
+    "inventory_breakdown_available": false
+  },
+  "fetched_at": "2026-12-16T21:04:24.608704"
+}

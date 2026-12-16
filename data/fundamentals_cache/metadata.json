@@ -4932,7 +4932,7 @@
     "in_earnings_season": true
   },
   "ARROWGREEN.NS": {
-    "last_updated": "2026-06-10T15:24:04.192839",
+    "last_updated": "2026-12-16T20:44:31.579067",
     "in_earnings_season": false
   },
   "BIOFILCHEM.NS": {
@@ -6789,6 +6789,18 @@
   },
   "AYE.NS": {
     "last_updated": "2026-12-12T05:02:28.351419",
+    "in_earnings_season": false
+  },
+  "CEINSYS.NS": {
+    "last_updated": "2026-12-16T20:48:48.474554",
+    "in_earnings_season": false
+  },
+  "MADHUCON.NS": {
+    "last_updated": "2026-12-16T21:04:24.609980",
+    "in_earnings_season": false
+  },
+  "VINYLINDIA.NS": {
+    "last_updated": "2026-12-16T21:23:41.802747",
     "in_earnings_season": false
   }
 }
