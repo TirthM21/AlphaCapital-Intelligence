@@ -756,6 +756,54 @@ def predict_next_day(df: pd.DataFrame) -> Dict[str, any]:
         "method": "symmetric_technical_heuristic",
     }
 
+
+def estimate_historical_directional_probability(
+    df: pd.DataFrame,
+    direction: str,
+    lookback: int = 120,
+    min_samples: int = 20,
+) -> Dict[str, Any]:
+    """Estimate a direction's historical next-session hit rate using walk-forward signals.
+
+    This is an empirical conditional hit rate, not a calibrated probability.
+    Each historical prediction uses only data available at that point; the
+    following session is used solely to score the outcome.
+    """
+    direction = str(direction).lower()
+    if direction not in {"bullish", "bearish"} or len(df) < 50:
+        return {"historical_probability": None, "historical_samples": 0,
+                "historical_hits": 0, "probability_method": "insufficient_history"}
+
+    start = max(30, len(df) - lookback - 1)
+    hits = 0
+    samples = 0
+    for end in range(start, len(df) - 1):
+        historical_prediction = predict_next_day(df.iloc[:end + 1])
+        if historical_prediction.get("prediction", "").lower() != direction:
+            continue
+        current_close = pd.to_numeric(df["Close"].iloc[end], errors="coerce")
+        next_close = pd.to_numeric(df["Close"].iloc[end + 1], errors="coerce")
+        if pd.isna(current_close) or pd.isna(next_close) or current_close <= 0:
+            continue
+        samples += 1
+        if direction == "bullish":
+            hits += int(next_close > current_close)
+        else:
+            hits += int(next_close < current_close)
+
+    if samples < min_samples:
+        probability = None
+    else:
+        # Jeffreys-style smoothing prevents a misleading 0% or 100% from a
+        # modest sample. Still label this as historical hit rate, not certainty.
+        probability = round(100 * (hits + 0.5) / (samples + 1), 1)
+    return {
+        "historical_probability": probability,
+        "historical_samples": samples,
+        "historical_hits": hits,
+        "probability_method": "walk_forward_historical_hit_rate",
+    }
+
 def calculate_aroon(high: pd.Series, low: pd.Series, period: int = 14) -> tuple[pd.Series, pd.Series]:
     """Calculate Aroon Indicator (Aroon Up and Aroon Down)."""
     if len(high) < period:
