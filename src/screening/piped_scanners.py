@@ -43,7 +43,7 @@ def run_piped_scan(ticker: str, df: pd.DataFrame, pipe_type: int) -> Dict:
                 "Higher High / Higher Low Trend",
                 "Squeeze Breakout",
             ]) > 0
-            and base.get('bullish_score', 0) > base.get('bearish_score', 0)
+            and base.get('combined_bias') == 'bullish'
             and not _has_signal(signals, "52-Week Low")
             and not _has_signal(signals, "Lower High / Lower Low Trend")
         ):
@@ -63,7 +63,7 @@ def run_piped_scan(ticker: str, df: pd.DataFrame, pipe_type: int) -> Dict:
                 "Higher High / Higher Low Trend",
                 "Near Fibonacci Level",
             ]) > 0
-            and base.get('bullish_score', 0) >= base.get('bearish_score', 0)
+            and base.get('combined_bias') == 'bullish'
             and not _has_signal(signals, "Lower High / Lower Low Trend")
         ):
             setup_found = True
@@ -89,7 +89,7 @@ def run_piped_scan(ticker: str, df: pd.DataFrame, pipe_type: int) -> Dict:
                 "Candlestick: Morning Star",
             ]) > 0
             and _count_signals(signals, [
-                "Potential Support Bounce Zone",
+                "Near 52-Week Support",
                 "CCI Low",
                 "MFI Low",
             ]) > 0
@@ -103,6 +103,5 @@ def run_piped_scan(ticker: str, df: pd.DataFrame, pipe_type: int) -> Dict:
     if setup_found:
         base['signals'] = list(base.get('signals', []))
         base['signals'].append(f"PIPED: {pipe_name}")
-        base['prediction_score'] += 10
         
     return base
