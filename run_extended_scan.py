@@ -144,8 +144,12 @@ def main():
         tickers = tickers[:10]
         title += " (TEST)"
         
+    if not tickers:
+        logger.error("Universe is empty for %s; aborting instead of reporting a successful empty scan.", title)
+        raise SystemExit(1)
+
     logger.info(f"Scanning {len(tickers)} stocks...")
-    
+
     # Ensure all tickers have a suffix (.NS default)
     tickers = [f"{t}.NS" if "." not in t else t for t in tickers]
     
