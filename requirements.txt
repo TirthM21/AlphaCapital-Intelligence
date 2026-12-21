@@ -18,3 +18,6 @@ sqlalchemy>=2.0
 
 # Notifications
 python-telegram-bot>=13.14
+
+# Report visualizations
+matplotlib>=3.7
