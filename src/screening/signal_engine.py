@@ -300,11 +300,14 @@ def score_buy_signal(
                     reasons.append(f'🔴 Revenue: 3Q avg {avg_qoq_growth:.1f}% QoQ ({q3_growth:.1f}% → {q2_growth:.1f}% → {q1_growth:.1f}%)')
         else:
             # No quarterly data - use YoY if available
-            if revenue_yoy is not None and revenue_yoy != 0:
-                # Same logic: 0% or negative = 0 pts, +20% YoY = 15 pts (max)
-                if revenue_yoy <= 0:
+            if revenue_yoy is not None:
+                # Zero growth is valid data, not missing data.
+                if revenue_yoy < 0:
                     revenue_trend_score = 0
                     reasons.append(f'🔴 Revenue: {revenue_yoy:.0f}% YoY declining (no QoQ data)')
+                elif revenue_yoy == 0:
+                    revenue_trend_score = 0
+                    reasons.append('🟡 Revenue: flat at 0% YoY (no QoQ data)')
                 else:
                     revenue_trend_score = min(15, (revenue_yoy / 20.0) * 15)
                     if revenue_yoy >= 10:
@@ -320,7 +323,8 @@ def score_buy_signal(
         # EPS component (15 pts) - Equal importance to revenue
         # Formula: ((eps_yoy + 20) / 80) * 15, capped at 15
         # -20% EPS → 0 pts, 0% → 3.75 pts, +20% → 7.5 pts, +60% → 15 pts (max)
-        if eps_yoy is not None and eps_yoy != 0:
+        if eps_yoy is not None:
+            # Zero EPS growth is a real observation and scores 3.75 points.
             eps_score = min(15, max(0, ((eps_yoy + 20) / 80.0) * 15))
 
             if eps_yoy >= 50:
@@ -332,7 +336,9 @@ def score_buy_signal(
             else:
                 reasons.append(f'🔴 EPS: {eps_yoy:.0f}% YoY')
         else:
-            eps_score = 7.5  # Neutral if missing (half of 15)
+            # Missing EPS data must not receive neutral points.
+            eps_score = 0
+            reasons.append('🔴 EPS growth data unavailable (0 points)')
         fundamental_score += eps_score
 
         # B) Inventory signal (10 points) - LINEAR based on actual QoQ %
