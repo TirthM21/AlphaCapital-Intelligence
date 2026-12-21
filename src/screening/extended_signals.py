@@ -85,7 +85,8 @@ def _summarize_signal_direction(signals: List[str]) -> Dict:
     bullish = sum(_signal_direction(signal) == "bullish" for signal in signals)
     bearish = sum(_signal_direction(signal) == "bearish" for signal in signals)
     if bullish and bearish:
-        bias = "bullish" if bullish > bearish else "bearish" if bearish > bullish else "mixed"
+        # Do not hide opposing evidence behind a simple majority count.
+        bias = "mixed"
     elif bullish:
         bias = "bullish"
     elif bearish:
