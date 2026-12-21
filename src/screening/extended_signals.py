@@ -27,6 +27,7 @@ from .indicators import (
     detect_vsa_signals,
     find_support_resistance,
     predict_next_day,
+    estimate_historical_directional_probability,
     calculate_aroon,
     calculate_fibonacci_levels,
     detect_candlestick_patterns,
@@ -383,6 +384,7 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
         **direction_summary,
         **combined_summary,
         'next_day_forecast': prediction_text,
+        **historical_probability,
         'levels': sr,
         'fib_levels': fib
     }
