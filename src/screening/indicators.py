@@ -689,33 +689,72 @@ def find_support_resistance(df: pd.DataFrame, window: int = 50) -> Dict[str, flo
 
 
 def predict_next_day(df: pd.DataFrame) -> Dict[str, any]:
-    """AI-style trend forecasting for the next day's price movement."""
-    if len(df) < 20: return {'prediction': 'Neutral', 'confidence': 0}
-    
-    # Factors
-    momentum = calculate_rsi(df['Close'], 14).iloc[-1]
-    trend = calculate_ema(df['Close'], 20).iloc[-1]
-    vol_trend = df['Volume'].iloc[-1] > df['Volume'].rolling(5).mean().iloc[-1]
-    
-    score = 0
-    if df['Close'].iloc[-1] > trend: score += 20
-    if momentum > 50: score += 15
-    if vol_trend: score += 10
-    if df['Close'].iloc[-1] > df['Open'].iloc[-1]: score += 15 # Bullish bar
-    
-    # SMA Crossovers
-    sma_20 = df['Close'].rolling(20).mean().iloc[-1]
-    sma_9 = df['Close'].rolling(9).mean().iloc[-1]
-    if sma_9 > sma_20: score += 25
-    
-    prediction = "Bullish" if score >= 65 else ("Bearish" if score <= 35 else "Neutral")
-    
-    return {
-        'prediction': prediction,
-        'score': score,
-        'confidence': min(100, score if score > 50 else (100 - score))
-    }
+    """Return a symmetric, rule-based next-session directional estimate.
 
+    This is a technical heuristic, not an AI probability or guaranteed forecast.
+    The score is signed (-100 to +100); zero is neutral.
+    """
+    required = {"Open", "High", "Low", "Close", "Volume"}
+    if not required.issubset(df.columns) or len(df) < 30:
+        return {
+            "prediction": "Neutral",
+            "score": 50,
+            "signed_score": 0,
+            "confidence": 0,
+            "method": "insufficient_data",
+        }
+
+    close = pd.to_numeric(df["Close"], errors="coerce")
+    open_ = pd.to_numeric(df["Open"], errors="coerce")
+    volume = pd.to_numeric(df["Volume"], errors="coerce")
+    ema20 = calculate_ema(close, 20)
+    rsi = calculate_rsi(close, 14)
+    sma9 = close.rolling(9, min_periods=9).mean()
+    sma20 = close.rolling(20, min_periods=20).mean()
+
+    values = [close.iloc[-1], ema20.iloc[-1], rsi.iloc[-1],
+              sma9.iloc[-1], sma20.iloc[-1], open_.iloc[-1]]
+    if not all(pd.notna(v) and np.isfinite(v) for v in values):
+        return {
+            "prediction": "Neutral",
+            "score": 50,
+            "signed_score": 0,
+            "confidence": 0,
+            "method": "insufficient_data",
+        }
+
+    signed = 0
+    # Trend: symmetric points around the 20 EMA.
+    signed += 20 if close.iloc[-1] > ema20.iloc[-1] else -20 if close.iloc[-1] < ema20.iloc[-1] else 0
+
+    # Momentum: avoid treating a mildly positive RSI as strong confirmation.
+    signed += 15 if rsi.iloc[-1] >= 55 else -15 if rsi.iloc[-1] <= 45 else 0
+
+    # Short-term moving-average structure.
+    signed += 25 if sma9.iloc[-1] > sma20.iloc[-1] else -25 if sma9.iloc[-1] < sma20.iloc[-1] else 0
+
+    # Five-session price momentum.
+    if len(close) >= 6 and pd.notna(close.iloc[-6]) and close.iloc[-6] > 0:
+        change_5d = close.iloc[-1] / close.iloc[-6] - 1
+        signed += 20 if change_5d > 0.01 else -20 if change_5d < -0.01 else 0
+
+    # Candle direction contributes only when today's volume is above its
+    # preceding 20-session average; volume itself is not directional.
+    prior_volume_avg = volume.iloc[-21:-1].mean()
+    if pd.notna(prior_volume_avg) and prior_volume_avg > 0 and volume.iloc[-1] > prior_volume_avg:
+        signed += 20 if close.iloc[-1] > open_.iloc[-1] else -20 if close.iloc[-1] < open_.iloc[-1] else 0
+
+    signed = int(max(-100, min(100, signed)))
+    prediction = "Bullish" if signed >= 30 else "Bearish" if signed <= -30 else "Neutral"
+    # Strength of the heuristic score, not a calibrated probability.
+    confidence = abs(signed)
+    return {
+        "prediction": prediction,
+        "score": round(50 + signed / 2, 1),
+        "signed_score": signed,
+        "confidence": confidence,
+        "method": "symmetric_technical_heuristic",
+    }
 
 def calculate_aroon(high: pd.Series, low: pd.Series, period: int = 14) -> tuple[pd.Series, pd.Series]:
     """Calculate Aroon Indicator (Aroon Up and Aroon Down)."""
