@@ -44,8 +44,7 @@ def generate_report(results: list, title: str):
     
     if not results:
         report_lines.append("No signals found.")
-        print("\n".join(report_lines))
-        return
+    # Continue to persist an empty-but-valid report and JSON file.
 
     # Count signals
     all_signals = {}
