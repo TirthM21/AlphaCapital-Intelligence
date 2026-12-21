@@ -40,3 +40,12 @@ jobs:
           else
             python run_extended_scan.py --${{ github.event.inputs.scan_type }}
           fi
+
+      - name: Upload scan reports (TXT, JSON, PDF and charts)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-capital-market-scan-reports
+          path: data/reports/
+          if-no-files-found: warn
+          retention-days: 14
