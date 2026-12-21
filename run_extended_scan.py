@@ -11,8 +11,10 @@ import argparse
 import textwrap
 from datetime import datetime
 from pathlib import Path
+import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.patches import Rectangle
 
 from src.data.universe_fetcher import StockUniverseFetcher
@@ -239,6 +241,41 @@ def generate_report(results: list, title: str):
         json.dump(results, f, indent=2, default=str)
         
     logger.info(f"Report saved to {filename}")
+    # Build a portable PDF report containing the scan summary and generated charts.
+    pdf_filename = report_dir / f"scan_{title.replace(' ', '_')}_{timestamp}.pdf"
+    with PdfPages(pdf_filename) as pdf:
+        page = plt.figure(figsize=(8.27, 11.69))
+        page.text(0.07, 0.96, f"ALPHA CAPITAL INTELLIGENCE\\n{title}", 
+                  fontsize=17, weight="bold", va="top")
+        page.text(0.07, 0.91, f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+                  fontsize=9, va="top")
+        page.text(0.07, 0.875, f"Stocks with signals: {len(results)} | BUY charts: {len(chart_files)}",
+                  fontsize=10, va="top")
+        y = 0.83
+        for line in report_lines:
+            wrapped = textwrap.wrap(str(line), width=105) or [""]
+            for part in wrapped:
+                if y < 0.055:
+                    pdf.savefig(page, bbox_inches="tight")
+                    plt.close(page)
+                    page = plt.figure(figsize=(8.27, 11.69))
+                    y = 0.95
+                page.text(0.07, y, part, fontsize=7.2, family="monospace", va="top")
+                y -= 0.018
+        pdf.savefig(page, bbox_inches="tight")
+        plt.close(page)
+
+        # Include each generated ValueCharts image as a full PDF page.
+        for chart_path in chart_files:
+            chart_fig = plt.figure(figsize=(11.69, 8.27))
+            chart_ax = chart_fig.add_axes([0.025, 0.025, 0.95, 0.92])
+            chart_ax.imshow(plt.imread(chart_path))
+            chart_ax.axis("off")
+            chart_fig.suptitle(chart_path.stem, fontsize=10)
+            pdf.savefig(chart_fig, bbox_inches="tight")
+            plt.close(chart_fig)
+
+    logger.info(f"PDF report saved to {pdf_filename}")
     logger.info(f"Full data saved to {json_filename}")
 
 def main():
