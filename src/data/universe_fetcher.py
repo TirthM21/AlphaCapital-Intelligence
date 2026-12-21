@@ -90,8 +90,8 @@ class StockUniverseFetcher:
             if cached_only or cache_age < timedelta(days=1):
                 with open(cache_file, 'rb') as f:
                     cached_data = pickle.load(f)
-                cached_symbols = cached_data['symbols']
-                if self._is_cached_index_size_plausible(index_name, cached_symbols):
+                cached_symbols = cached_data.get('symbols', [])
+                if cached_symbols and self._is_cached_index_size_plausible(index_name, cached_symbols):
                     logger.info(f"Loaded {len(cached_symbols)} NSE {cache_key} symbols from cache")
                     return cached_symbols
                 logger.warning(
@@ -148,6 +148,10 @@ class StockUniverseFetcher:
                 formatted_symbols.append(f"{s_clean}.NS")
                 
         formatted_symbols = sorted(list(set(formatted_symbols)))
+
+        if not formatted_symbols:
+            logger.error("Universe fetch returned zero valid symbols for %s; refusing to cache an empty universe", index_name or cache_key)
+            return []
 
         # Cache the results
         cache_data = {
