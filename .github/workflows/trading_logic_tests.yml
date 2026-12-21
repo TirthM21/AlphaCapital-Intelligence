@@ -34,5 +34,5 @@ jobs:
             tests/test_phase_volume_baseline.py \
             tests/test_universe_fetcher.py \
             tests/test_signal_regressions.py \
-            tests/test_strategy_logic_regressions.py \\
+            tests/test_strategy_logic_regressions.py \
             tests/test_signal_direction_consistency.py
