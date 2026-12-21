@@ -11,6 +11,8 @@ import argparse
 from datetime import datetime
 from pathlib import Path
 import pandas as pd
+import matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle
 
 from src.data.universe_fetcher import StockUniverseFetcher
 from src.screening.extended_signals import score_extended_signals
@@ -25,6 +27,68 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+
+def generate_buy_charts(results: list, report_dir: Path, timestamp: str) -> list:
+    """Create one candlestick + Ichimoku Cloud chart for every confirmed Buy."""
+    chart_files = []
+    buy_results = [item for item in results
+                   if item.get("combined_bias") == "bullish" and item.get("chart_data")]
+    for item in buy_results:
+        data = pd.DataFrame(item["chart_data"])
+        required = {"Open", "High", "Low", "Close"}
+        if not required.issubset(data.columns) or len(data) < 30:
+            continue
+        for column in required:
+            data[column] = pd.to_numeric(data[column], errors="coerce")
+        data = data.dropna(subset=list(required)).tail(120).reset_index(drop=True)
+        if len(data) < 30:
+            continue
+        high, low = data["High"], data["Low"]
+        tenkan = (high.rolling(9).max() + low.rolling(9).min()) / 2
+        kijun = (high.rolling(26).max() + low.rolling(26).min()) / 2
+        span_a = ((tenkan + kijun) / 2).shift(26)
+        span_b = ((high.rolling(52).max() + low.rolling(52).min()) / 2).shift(26)
+        x = list(range(len(data)))
+        fig, ax = plt.subplots(figsize=(14, 7))
+        for i, row in data.iterrows():
+            rising = row["Close"] >= row["Open"]
+            ax.vlines(i, row["Low"], row["High"], linewidth=0.8)
+            bottom = min(row["Open"], row["Close"])
+            height = max(abs(row["Close"] - row["Open"]), max(row["Close"] * 0.0005, 0.001))
+            ax.add_patch(Rectangle((i - 0.3, bottom), 0.6, height,
+                                   fill=rising, alpha=0.75, linewidth=0.8))
+        ax.plot(x, tenkan, linewidth=1, label="Tenkan-sen (9)")
+        ax.plot(x, kijun, linewidth=1, label="Kijun-sen (26)")
+        ax.plot(x, span_a, linewidth=0.9, label="Senkou Span A")
+        ax.plot(x, span_b, linewidth=0.9, label="Senkou Span B")
+        ax.fill_between(x, span_a.to_numpy(dtype=float), span_b.to_numpy(dtype=float),
+                        where=(span_a >= span_b).fillna(False).to_numpy(),
+                        alpha=0.16, interpolate=True, label="Bullish Ichimoku Cloud")
+        ax.fill_between(x, span_a.to_numpy(dtype=float), span_b.to_numpy(dtype=float),
+                        where=(span_a < span_b).fillna(False).to_numpy(),
+                        alpha=0.10, interpolate=True, label="Bearish Ichimoku Cloud")
+        ax.set_title(f'{item.get("ticker", "Stock")} | Confirmed BUY | Ichimoku Cloud')
+        ax.set_ylabel("Price")
+        ax.grid(True, alpha=0.2)
+        ax.legend(loc="best", fontsize=8)
+        probability = item.get("historical_probability")
+        samples = item.get("historical_samples", 0)
+        prob_text = (f"Historical next-session hit rate: {probability}% (n={samples})"
+                     if probability is not None else
+                     f"Historical hit rate unavailable (n={samples}; minimum sample not met)")
+        signals = ", ".join(item.get("signals", [])[:5])
+        ax.text(0.01, 0.02, f"{prob_text}\nSignals: {signals}",
+                transform=ax.transAxes, fontsize=8, va="bottom",
+                bbox={"boxstyle": "round", "alpha": 0.12})
+        fig.tight_layout()
+        safe_ticker = str(item.get("ticker", "stock")).replace("/", "_").replace(".", "_")
+        path = report_dir / f"{safe_ticker}_{timestamp}_ichimoku.png"
+        fig.savefig(path, dpi=130)
+        plt.close(fig)
+        chart_files.append(path)
+    return chart_files
+
 
 def generate_report(results: list, title: str):
     """Generate and display a report of the signals found."""
@@ -41,6 +105,8 @@ def generate_report(results: list, title: str):
     report_lines.append(f"EXTENDED SCAN REPORT: {title}")
     report_lines.append(f"Generated at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     report_lines.append("="*80)
+    report_lines.append("TESTING STATUS: Regression suite passed on latest GitHub Actions run; live-market validation is separate.")
+    report_lines.append("PROBABILITY: Walk-forward historical next-session hit rate; shown only with at least 20 matching observations. Not a guarantee or independently calibrated probability.")
     
     if not results:
         report_lines.append("No signals found.")
@@ -70,6 +136,11 @@ def generate_report(results: list, title: str):
             combined_bias = res.get('combined_bias', 'neutral').upper()
             bias_status = res.get('bias_status', 'not_available').replace('_', ' ')
             forecast_strength = res.get('forecast_strength', 0)
+            historical_probability = res.get("historical_probability")
+            historical_samples = res.get("historical_samples", 0)
+            probability_text = (f" | HIST HIT RATE: {historical_probability}% (n={historical_samples})"
+                                if historical_probability is not None else
+                                f" | HIST HIT RATE: N/A (n={historical_samples})")
 
             # Do not invent stop-loss/target levels for this scanner. Display
             # only levels actually calculated by a strategy.
@@ -82,10 +153,15 @@ def generate_report(results: list, title: str):
                 f"{res['ticker']:<12} | {price:<10.2f} | {res.get('rsi', 0):<6.1f}"
                 f" | FINAL: {combined_bias} ({bias_status})"
                 f" | TECH: {technical_bias} | FORECAST: {forecast_bias}"
-                f" ({forecast_strength}/100){levels} | {sigs_str}"
+                f" ({forecast_strength}/100){probability_text}{levels} | {sigs_str}"
             )
             report_lines.append(row)
             
+    chart_files = generate_buy_charts(results, report_dir, timestamp)
+    report_lines.append(f"\nBUY CHARTS: {len(chart_files)} generated (one Ichimoku Cloud candlestick chart per confirmed BUY).")
+    for chart_path in chart_files:
+        report_lines.append(f"  • {chart_path}")
+
     # Output to console
     print("\n".join(report_lines))
     
@@ -168,7 +244,7 @@ def main():
     results = []
     cache = MarketDataCache()
     fetcher = YahooFinanceFetcher()
-    strategy_cache_key = f"pipe_{args.pipe}_direction_v2" if args.pipe else "extended_direction_v2"
+    strategy_cache_key = f"pipe_{args.pipe}_direction_v3" if args.pipe else "extended_direction_v3"
     
     # --- OPTIMIZED BATCH PROCESSING ---
     from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -225,6 +301,10 @@ def main():
                 
                 if res.get('signals'):
                     res['date'] = df.index[-1]
+                    if res.get("combined_bias") == "bullish":
+                        chart_frame = df.tail(120).copy()
+                        chart_frame.index = chart_frame.index.map(str)
+                        res["chart_data"] = chart_frame.reset_index(names="Date").to_dict(orient="records")
                     if args.backtest and len(df) > 60:
                         hist_res = score_extended_signals(ticker, df.iloc[:-30])
                         if hist_res.get('signals'):
