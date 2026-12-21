@@ -96,6 +96,19 @@ def _summarize_signal_direction(signals: List[str]) -> Dict:
     }
 
 
+def _combine_directional_views(technical_bias: str, forecast_bias: str) -> Dict:
+    """Reconcile technical evidence and the forecast without hiding disagreement."""
+    if technical_bias in ("bullish", "bearish") and forecast_bias in ("bullish", "bearish"):
+        if technical_bias == forecast_bias:
+            return {"combined_bias": technical_bias, "bias_status": "aligned"}
+        return {"combined_bias": "mixed", "bias_status": "conflict"}
+    if technical_bias in ("bullish", "bearish"):
+        return {"combined_bias": "unconfirmed", "bias_status": "technical_only"}
+    if forecast_bias in ("bullish", "bearish"):
+        return {"combined_bias": "unconfirmed", "bias_status": "forecast_only"}
+    return {"combined_bias": "neutral", "bias_status": "no_directional_confirmation"}
+
+
 def _is_valid_number(value: float) -> bool:
     return value is not None and not pd.isna(value) and np.isfinite(value)
 
@@ -342,13 +355,19 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
 
     # 11. Next Day AI Prediction
     pred_data = predict_next_day(df)
-    prediction_text = f"Next Day Prediction: {pred_data['prediction']} ({pred_data['confidence']}% confidence)"
-        
-    # 10. "AI" Style Prediction Score (Weighted probability)
-    prediction_score = pred_data['score']
-    # Do not add an arbitrary bullish bonus: it biased the forecast upward
-    # whenever even one bullish token appeared, regardless of bearish evidence.
+    prediction_text = (
+        f"Next-session technical estimate: {pred_data['prediction']} "
+        f"(heuristic strength {pred_data['confidence']}/100; not a probability)"
+    )
+
+    # Keep the forecast and the detected technical signals separate, then
+    # publish one reconciled view that explicitly marks disagreement.
     direction_summary = _summarize_signal_direction(signals)
+    forecast_bias = pred_data["prediction"].lower()
+    combined_summary = _combine_directional_views(
+        direction_summary["directional_bias"], forecast_bias
+    )
+    prediction_score = pred_data["score"]
 
     return {
         'ticker': ticker,
@@ -356,9 +375,13 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
         'price': round(close.iloc[-1], 2),
         'rsi': round(latest_rsi, 1),
         'volume_ratio': round(vol.iloc[-1] / vol.iloc[-50:-1].mean(), 2) if len(vol) > 50 else 1.0,
-        'prediction_score': min(100, prediction_score),
+        'prediction_score': prediction_score,
+        'forecast_signed_score': pred_data.get('signed_score', 0),
+        'forecast_bias': forecast_bias,
+        'forecast_strength': pred_data.get('confidence', 0),
         'lorentzian': round(lorentz_score, 1),
         **direction_summary,
+        **combined_summary,
         'next_day_forecast': prediction_text,
         'levels': sr,
         'fib_levels': fib
