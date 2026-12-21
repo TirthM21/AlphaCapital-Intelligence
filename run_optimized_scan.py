@@ -40,7 +40,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def save_report(results, buy_signals, sell_signals, spy_analysis, breadth, output_dir="./data/daily_scans"):
+def save_report(results, buy_signals, sell_signals, benchmark_analysis, breadth, output_dir="./data/daily_scans"):
     """Save comprehensive report."""
     Path(output_dir).mkdir(parents=True, exist_ok=True)
 
@@ -85,7 +85,7 @@ def save_report(results, buy_signals, sell_signals, spy_analysis, breadth, outpu
     output.append("")
 
     # Benchmark
-    output.append(format_benchmark_summary(spy_analysis, breadth))
+    output.append(format_benchmark_summary(benchmark_analysis, breadth))
     output.append("")
 
     # Buy signals
@@ -368,9 +368,9 @@ def main():
 
         # Analysis
         logger.info("Generating signals...")
-        spy_analysis = analyze_spy_trend(processor.spy_data, processor.spy_price)
+        benchmark_analysis = analyze_spy_trend(processor.benchmark_data, processor.benchmark_price)
         breadth = calculate_market_breadth(results['phase_results'])
-        signal_rec = should_generate_signals(spy_analysis, breadth)
+        signal_rec = should_generate_signals(benchmark_analysis, breadth)
 
         # Buy signals
         buy_signals = []
@@ -422,7 +422,7 @@ def main():
         sell_signals = sorted(sell_signals, key=lambda x: x['score'], reverse=True)
 
         # Report
-        save_report(results, buy_signals, sell_signals, spy_analysis, breadth)
+        save_report(results, buy_signals, sell_signals, benchmark_analysis, breadth)
 
         # Show FMP usage if enabled
         if args.use_fmp:
