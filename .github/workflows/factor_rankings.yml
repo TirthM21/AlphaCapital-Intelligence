@@ -48,6 +48,11 @@ jobs:
         run: |
           git config --global user.name "NSE Factor Bot"
           git config --global user.email "bot@factor.nse"
-          git add data/reports/rankings/*.csv
-          git commit -m "📊 Automated Factor Index Rankings [$(date +'%Y-%m-%d')]" || echo "No changes to commit"
+          # data/* is intentionally ignored; force-add only generated ranking CSVs.
+          git add -f data/reports/rankings/
+          if git diff --cached --quiet; then
+            echo "No ranking changes to commit"
+            exit 0
+          fi
+          git commit -m "chore: update factor rankings [$(date +'%Y-%m-%d')]"
           git push
