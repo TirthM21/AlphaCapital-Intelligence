@@ -10,6 +10,8 @@ from typing import Dict, List
 
 import pandas as pd
 
+from src.analysis.valuation_zones import calculate_relative_valuation_zones
+
 from .indicators import (
     calculate_rsi,
     calculate_sma,
@@ -369,6 +371,10 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
         direction_summary["directional_bias"], forecast_bias
     )
     prediction_score = pred_data["score"]
+    valuation = calculate_relative_valuation_zones(close, window=252, min_periods=60)
+    latest_valuation = valuation.iloc[-1]
+    valuation_score = latest_valuation["score"]
+    valuation_zone = latest_valuation["zone"]
     historical_probability = (
         estimate_historical_directional_probability(df, combined_summary["combined_bias"])
         if combined_summary["combined_bias"] in ("bullish", "bearish")
@@ -394,6 +400,8 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
         **direction_summary,
         **combined_summary,
         'next_day_forecast': prediction_text,
+        'valuation_score': round(float(valuation_score), 2) if pd.notna(valuation_score) else None,
+        'valuation_zone': str(valuation_zone),
         **historical_probability,
         'levels': sr,
         'fib_levels': fib
