@@ -49,7 +49,7 @@ def save_report(results, buy_signals, sell_signals, spy_analysis, breadth, outpu
 
     output = []
     output.append("="*80)
-    output.append("OPTIMIZED FULL MARKET SCAN - ALL US STOCKS")
+    output.append("OPTIMIZED FULL MARKET SCAN - ALL NSE EQUITIES")
     output.append(f"Scan Date: {date_str}")
     output.append(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     output.append("="*80)
@@ -123,7 +123,7 @@ def save_report(results, buy_signals, sell_signals, spy_analysis, breadth, outpu
 
             # CRITICAL: Stop loss and R/R ratio
             if signal.get('stop_loss'):
-                output.append(f"Stop Loss: ${signal['stop_loss']:.2f}")
+                output.append(f"Stop Loss: ₹{signal['stop_loss']:.2f}")
                 details = signal.get('details', {})
                 risk_amt = details.get('risk_amount', 0)
                 reward_amt = details.get('reward_amount', 0)
@@ -135,10 +135,10 @@ def save_report(results, buy_signals, sell_signals, spy_analysis, breadth, outpu
                     rr_emoji = "🟢"  # Good R/R
                 else:
                     rr_emoji = "🟡"  # Poor R/R
-                output.append(f"{rr_emoji} Risk/Reward: {rr_ratio:.1f}:1 (Risk ${risk_amt:.2f}, Reward ${reward_amt:.2f})")
+                output.append(f"{rr_emoji} Risk/Reward: {rr_ratio:.1f}:1 (Risk ₹{risk_amt:.2f}, Reward ₹{reward_amt:.2f})")
 
             if signal.get('breakout_price'):
-                output.append(f"Breakout: ${signal['breakout_price']:.2f}")
+                output.append(f"Breakout: ₹{signal['breakout_price']:.2f}")
 
             details = signal.get('details', {})
             if 'rs_slope' in details:
@@ -281,7 +281,7 @@ def save_report(results, buy_signals, sell_signals, spy_analysis, breadth, outpu
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Optimized Full Market Scanner')
+    parser = argparse.ArgumentParser(description='Optimized NSE Equity Scanner')
     parser.add_argument('--workers', type=int, default=3, help='Parallel workers (default: 3)')
     parser.add_argument('--delay', type=float, default=0.5, help='Delay per worker (default: 0.5s)')
     parser.add_argument('--conservative', action='store_true', help='Ultra-conservative mode (2 workers, 1.0s delay)')
@@ -356,6 +356,14 @@ def main():
 
         if 'error' in results:
             logger.error(results['error'])
+            sys.exit(1)
+
+        if not results.get('analyses'):
+            logger.error(
+                "No stocks passed data/price/volume validation (%s universe symbols, %s processed). "
+                "Aborting: this is not a valid completed market scan.",
+                len(tickers), results.get('total_processed', 0)
+            )
             sys.exit(1)
 
         # Analysis
