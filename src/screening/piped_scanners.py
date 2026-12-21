@@ -59,7 +59,7 @@ def run_piped_scan(ticker: str, df: pd.DataFrame, pipe_type: int) -> Dict:
                 "TTM Squeeze",
             ]) > 0
             and _count_signals(signals, [
-                "Potential Support Bounce Zone",
+                "Near 52-Week Support",
                 "Higher High / Higher Low Trend",
                 "Near Fibonacci Level",
             ]) > 0
