@@ -25,7 +25,7 @@ from pathlib import Path
 from src.data.universe_fetcher import StockUniverseFetcher
 from src.screening.optimized_batch_processor import OptimizedBatchProcessor
 from src.screening.benchmark import (
-    analyze_spy_trend,
+    analyze_benchmark_trend,
     calculate_market_breadth,
     format_benchmark_summary,
     should_generate_signals
