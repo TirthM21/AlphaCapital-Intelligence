@@ -140,3 +140,5 @@ def test_historical_probability_is_not_reported_with_too_few_samples():
         frame, "bullish", lookback=10, min_samples=20
     )
     assert result["historical_probability"] is None
+
+# Historical hit-rate regression coverage.
