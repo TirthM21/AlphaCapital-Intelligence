@@ -339,7 +339,9 @@ def classify_phase(price_data: pd.DataFrame, current_price: float) -> Dict[str, 
 
     # Volume analysis
     if len(volume) > 20:
-        avg_volume = volume.iloc[-20:].mean()
+        # Compare the latest session against the preceding 20 sessions;
+        # including today's volume in the baseline suppresses breakout ratios.
+        avg_volume = volume.iloc[-21:-1].mean()
         current_volume = volume.iloc[-1]
         volume_ratio = current_volume / avg_volume if avg_volume > 0 else 1.0
     else:
