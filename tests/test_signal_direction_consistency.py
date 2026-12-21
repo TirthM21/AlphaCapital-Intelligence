@@ -36,3 +36,16 @@ def test_directional_consensus_is_not_overridden_by_neutral_context():
     assert result["directional_bias"] == "bullish"
     assert result["bullish_score"] == 1
     assert result["bearish_score"] == 0
+
+
+def test_mixed_bias_is_preserved_even_when_one_side_has_more_signals():
+    result = _summarize_signal_direction([
+        "Bullish MACD Cross",
+        "Bullish 9/21 EMA Cross",
+        "Golden Cross",
+        "Death Cross",
+    ])
+    assert result["bullish_score"] == 3
+    assert result["bearish_score"] == 1
+    assert result["directional_bias"] == "mixed"
+    assert result["conflicting_signals"] is True
