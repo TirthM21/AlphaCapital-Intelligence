@@ -123,7 +123,7 @@ class StockUniverseFetcher:
                     with open(cache_file, 'rb') as f:
                         cached_data = pickle.load(f)
                     cached_symbols = cached_data.get('symbols', [])
-                    if self._is_cached_index_size_plausible(index_name, cached_symbols):
+                    if cached_symbols and self._is_cached_index_size_plausible(index_name, cached_symbols):
                         logger.warning("Using stale cached universe for %s", index_name)
                         return cached_symbols
                 return []
