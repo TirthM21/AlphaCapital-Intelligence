@@ -662,7 +662,7 @@ def score_buy_signal(
     final_score = max(0, min(score, 125))
 
     # Determine if this is a valid buy signal (>= 60)
-    is_buy = final_score >= 60
+    is_buy = final_score >= 70
 
     # Add Minervini template details
     details['minervini_template'] = minervini
