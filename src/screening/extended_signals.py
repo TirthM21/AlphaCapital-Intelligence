@@ -47,8 +47,6 @@ BULLISH_SIGNAL_TOKENS = (
     "52-Week High Breakout",
     "Aroon Bullish Crossover",
     "MACD Momentum Improving",
-    "VSA: Stopping Volume",
-    "VSA: Effort without Result (Absorption)",
 )
 
 BULLISH_REVERSAL_TOKENS = (
@@ -66,9 +64,6 @@ BEARISH_SIGNAL_TOKENS = (
     "Lower Keltner Breakdown",
     "VSA: No Demand",
     "MACD Momentum Deteriorating",
-    "RSI Overbought",
-    "MFI High",
-    "CCI High",
     "Candlestick: Shooting Star",
 )
 
