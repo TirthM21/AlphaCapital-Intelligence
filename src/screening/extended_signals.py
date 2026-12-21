@@ -369,6 +369,16 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
         direction_summary["directional_bias"], forecast_bias
     )
     prediction_score = pred_data["score"]
+    historical_probability = (
+        estimate_historical_directional_probability(df, combined_summary["combined_bias"])
+        if combined_summary["combined_bias"] in ("bullish", "bearish")
+        else {
+            "historical_probability": None,
+            "historical_samples": 0,
+            "historical_hits": 0,
+            "probability_method": "no_confirmed_direction",
+        }
+    )
 
     return {
         'ticker': ticker,
