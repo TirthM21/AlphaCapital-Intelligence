@@ -35,6 +35,7 @@ jobs:
             tests/test_universe_fetcher.py \
             tests/test_signal_regressions.py \
             tests/test_strategy_logic_regressions.py \
-            tests/test_signal_direction_consistency.py
+            tests/test_signal_direction_consistency.py \
+            tests/test_valuecharts.py
 
 # Re-run regression checks after probability and report updates.
