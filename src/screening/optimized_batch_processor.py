@@ -66,8 +66,8 @@ class OptimizedBatchProcessor:
         # Effective TPS = max_workers / rate_limit_delay
         effective_tps = max_workers / rate_limit_delay
 
-        self.spy_data = None
-        self.spy_price = None
+        self.benchmark_data = None
+        self.benchmark_price = None
         self.progress_file = self.results_dir / "batch_progress.pkl"
         self.processed_tickers = set()
         self.current_results = []
@@ -150,7 +150,7 @@ class OptimizedBatchProcessor:
 
             self.last_request_time = time.time()
 
-    def fetch_spy_data(self) -> bool:
+    def fetch_benchmark_data(self) -> bool:
         """Fetch NIFTY 50 benchmark data for the NSE equity universe."""
         try:
             logger.info("Fetching NIFTY 50 (^NSEI) benchmark data...")
@@ -162,22 +162,22 @@ class OptimizedBatchProcessor:
                 spy_hist = self.fetcher.fetch_price_history('^NSEI', period='1y')
 
             if spy_hist.empty:
-                logger.error("Failed to fetch SPY data")
+                logger.error("Failed to fetch NIFTY 50 data")
                 return False
 
             # Ensure DatetimeIndex (yfinance should return this, but verify)
             if not isinstance(spy_hist.index, pd.DatetimeIndex):
-                logger.error(f"SPY has invalid index type: {type(spy_hist.index)}")
-                logger.error(f"SPY index: {spy_hist.index}")
+                logger.error(f"NIFTY 50 has invalid index type: {type(spy_hist.index)}")
+                logger.error(f"NIFTY 50 index: {spy_hist.index}")
                 return False
 
-            self.spy_data = spy_hist
-            self.spy_price = spy_hist['Close'].iloc[-1]
-            logger.info(f"NIFTY 50 ready: {len(spy_hist)} days, {self.spy_price:.2f}")
+            self.benchmark_data = spy_hist
+            self.benchmark_price = spy_hist['Close'].iloc[-1]
+            logger.info(f"NIFTY 50 ready: {len(spy_hist)} days, {self.benchmark_price:.2f}")
             return True
 
         except Exception as e:
-            logger.error(f"Error fetching SPY: {e}")
+            logger.error(f"Error fetching NIFTY 50: {e}")
             return False
 
     def analyze_single_stock(
@@ -278,7 +278,7 @@ class OptimizedBatchProcessor:
             # RS calculation
             rs_series = calculate_relative_strength(
                 price_data['Close'],
-                self.spy_data['Close'],
+                self.benchmark_data['Close'],
                 period=63
             )
 
@@ -384,9 +384,9 @@ class OptimizedBatchProcessor:
         logger.info(f"Est. time: {len(tickers) * self.rate_limit_delay / self.max_workers / 3600:.1f} hours")
         logger.info("="*60)
 
-        # Fetch SPY
-        if not self.fetch_spy_data():
-            return {'error': 'Failed to fetch SPY'}
+        # Fetch NIFTY 50
+        if not self.fetch_benchmark_data():
+            return {'error': 'Failed to fetch NIFTY 50'}
 
         # Load progress
         if resume:
