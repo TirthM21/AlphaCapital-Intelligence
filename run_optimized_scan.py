@@ -368,7 +368,7 @@ def main():
 
         # Analysis
         logger.info("Generating signals...")
-        benchmark_analysis = analyze_spy_trend(processor.benchmark_data, processor.benchmark_price)
+        benchmark_analysis = analyze_benchmark_trend(processor.benchmark_data, processor.benchmark_price)
         breadth = calculate_market_breadth(results['phase_results'])
         signal_rec = should_generate_signals(benchmark_analysis, breadth)
 
