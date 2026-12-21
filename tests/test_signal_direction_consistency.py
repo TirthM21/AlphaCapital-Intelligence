@@ -9,6 +9,11 @@ def test_oversold_and_setup_conditions_are_not_bullish_by_themselves():
         "TTM Squeeze (Potential Breakout)",
         "Near 52-Week Support (reversal unconfirmed)",
         "Volume Breakout (>2x)",
+        "RSI Overbought",
+        "MFI High",
+        "CCI High",
+        "VSA: Stopping Volume (Potential Bottom)",
+        "VSA: Effort without Result (Absorption)",
     ])
     assert result["bullish_score"] == 0
     assert result["bearish_score"] == 0
