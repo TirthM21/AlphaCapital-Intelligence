@@ -1,4 +1,9 @@
-from src.screening.extended_signals import _summarize_signal_direction
+from src.screening.extended_signals import (
+    _combine_directional_views,
+    _summarize_signal_direction,
+)
+from src.screening.indicators import predict_next_day
+import pandas as pd
 
 
 def test_oversold_and_setup_conditions_are_not_bullish_by_themselves():
@@ -54,3 +59,49 @@ def test_mixed_bias_is_preserved_even_when_one_side_has_more_signals():
     assert result["bearish_score"] == 1
     assert result["directional_bias"] == "mixed"
     assert result["conflicting_signals"] is True
+
+
+def test_technical_and_forecast_disagreement_is_not_presented_as_a_single_direction():
+    result = _combine_directional_views("bullish", "bearish")
+    assert result == {"combined_bias": "mixed", "bias_status": "conflict"}
+
+
+def test_one_sided_confirmation_is_labelled_unconfirmed():
+    assert _combine_directional_views("bullish", "neutral") == {
+        "combined_bias": "unconfirmed",
+        "bias_status": "technical_only",
+    }
+    assert _combine_directional_views("neutral", "bearish") == {
+        "combined_bias": "unconfirmed",
+        "bias_status": "forecast_only",
+    }
+
+
+def test_aligned_views_produce_a_confirmed_direction():
+    assert _combine_directional_views("bullish", "bullish") == {
+        "combined_bias": "bullish",
+        "bias_status": "aligned",
+    }
+
+
+def test_next_session_forecast_is_symmetric_for_rising_and_falling_prices():
+    rising = [100 + i for i in range(60)]
+    falling = [160 - i for i in range(60)]
+
+    def frame(closes, bullish_candle):
+        opens = [v - 0.5 if bullish_candle else v + 0.5 for v in closes]
+        volumes = [1000] * (len(closes) - 1) + [3000]
+        return pd.DataFrame({
+            "Open": opens,
+            "High": [max(o, v) + 1 for o, v in zip(opens, closes)],
+            "Low": [min(o, v) - 1 for o, v in zip(opens, closes)],
+            "Close": closes,
+            "Volume": volumes,
+        })
+
+    bull = predict_next_day(frame(rising, True))
+    bear = predict_next_day(frame(falling, False))
+    assert bull["prediction"] == "Bullish"
+    assert bear["prediction"] == "Bearish"
+    assert bull["signed_score"] == -bear["signed_score"]
+    assert bull["score"] == 100 - bear["score"]
