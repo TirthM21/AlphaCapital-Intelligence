@@ -8,6 +8,7 @@ import logging
 import os
 import sys
 import argparse
+import textwrap
 from datetime import datetime
 from pathlib import Path
 import pandas as pd
