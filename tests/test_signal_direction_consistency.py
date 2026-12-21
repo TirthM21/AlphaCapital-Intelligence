@@ -2,7 +2,7 @@ from src.screening.extended_signals import (
     _combine_directional_views,
     _summarize_signal_direction,
 )
-from src.screening.indicators import predict_next_day
+from src.screening.indicators import predict_next_day, estimate_historical_directional_probability
 import pandas as pd
 
 
@@ -105,3 +105,38 @@ def test_next_session_forecast_is_symmetric_for_rising_and_falling_prices():
     assert bear["prediction"] == "Bearish"
     assert bull["signed_score"] == -bear["signed_score"]
     assert bull["score"] == 100 - bear["score"]
+
+
+
+def test_walk_forward_historical_probability_uses_only_matching_directional_signals():
+    closes = [100 + i * 0.5 for i in range(90)]
+    opens = [value - 0.2 for value in closes]
+    frame = pd.DataFrame({
+        "Open": opens,
+        "High": [max(o, v) + 1 for o, v in zip(opens, closes)],
+        "Low": [min(o, v) - 1 for o, v in zip(opens, closes)],
+        "Close": closes,
+        "Volume": [1000] * 90,
+    })
+    result = estimate_historical_directional_probability(
+        frame, "bullish", lookback=40, min_samples=10
+    )
+    assert result["historical_samples"] >= 10
+    assert result["historical_probability"] is not None
+    assert result["historical_probability"] > 50
+    assert result["probability_method"] == "walk_forward_historical_hit_rate"
+
+
+def test_historical_probability_is_not_reported_with_too_few_samples():
+    closes = [100 + i * 0.5 for i in range(45)]
+    frame = pd.DataFrame({
+        "Open": [value - 0.2 for value in closes],
+        "High": [value + 1 for value in closes],
+        "Low": [value - 1 for value in closes],
+        "Close": closes,
+        "Volume": [1000] * 45,
+    })
+    result = estimate_historical_directional_probability(
+        frame, "bullish", lookback=10, min_samples=20
+    )
+    assert result["historical_probability"] is None
