@@ -469,7 +469,7 @@ class OptimizedBatchProcessor:
         self.save_progress(tickers, all_analyses)
 
         total_time = time.time() - start_time
-        actual_rate = len(tickers) / total_time if total_time > 0 else 0
+        actual_rate = len(remaining) / total_time if total_time > 0 else 0
 
         logger.info("="*60)
         logger.info("OPTIMIZED BATCH PROCESSING COMPLETE")
@@ -501,6 +501,16 @@ class OptimizedBatchProcessor:
                 logger.info(f"    Example: {example_ticker} - {example_msg[:100]}")
 
         logger.info("="*60)
+
+        # Rebuild breadth from the complete analysis set, including resumed results.
+        phase_results = [
+            {
+                'ticker': analysis.get('ticker'),
+                'phase': analysis.get('phase_info', {}).get('phase', 0)
+            }
+            for analysis in all_analyses
+            if analysis.get('phase_info')
+        ]
 
         return {
             'analyses': all_analyses,
