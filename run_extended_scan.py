@@ -65,12 +65,25 @@ def generate_report(results: list, title: str):
     for res in sorted(results, key=lambda x: len(x.get('signals', [])), reverse=True)[:limit]:
         if res.get('signals'):
             price = res.get('price', 0)
-            # Suggested levels if not already in result
-            stop = res.get('stop', price * 0.95)
-            target = res.get('target', price * 1.10)
-            
-            sigs_str = ", ".join(res['signals'][:3]) # Top 3 signals
-            row = f"{res['ticker']:<12} | {price:<10.2f} | {res['rsi']:<6.1f} | S: {stop:<8.2f} T: {target:<8.2f} | {sigs_str}"
+            technical_bias = res.get('directional_bias', 'neutral').upper()
+            forecast_bias = res.get('forecast_bias', 'neutral').upper()
+            combined_bias = res.get('combined_bias', 'neutral').upper()
+            bias_status = res.get('bias_status', 'not_available').replace('_', ' ')
+            forecast_strength = res.get('forecast_strength', 0)
+
+            # Do not invent stop-loss/target levels for this scanner. Display
+            # only levels actually calculated by a strategy.
+            levels = ""
+            if res.get('stop') is not None and res.get('target') is not None:
+                levels = f" | S: {res['stop']:<8.2f} T: {res['target']:<8.2f}"
+
+            sigs_str = ", ".join(res['signals'][:3])
+            row = (
+                f"{res['ticker']:<12} | {price:<10.2f} | {res.get('rsi', 0):<6.1f}"
+                f" | FINAL: {combined_bias} ({bias_status})"
+                f" | TECH: {technical_bias} | FORECAST: {forecast_bias}"
+                f" ({forecast_strength}/100){levels} | {sigs_str}"
+            )
             report_lines.append(row)
             
     # Output to console
