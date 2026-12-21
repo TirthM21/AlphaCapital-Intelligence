@@ -63,8 +63,18 @@ class TelegramNotifier:
             
             # Case 2: Extended Technical Signals
             elif 'signals' in sig:
-                msg += f"  Signals: {', '.join(sig['signals'][:4])}\n"
-                if 'rsi' in sig: msg += f"  RSI: {sig['rsi']:.1f}\n"
+                if 'combined_bias' in sig:
+                    msg += (
+                        f"  Final bias: {sig.get('combined_bias', 'neutral').upper()} "
+                        f"({sig.get('bias_status', 'not available').replace('_', ' ')})\\n"
+                    )
+                    msg += (
+                        f"  Technical: {sig.get('directional_bias', 'neutral').upper()} | "
+                        f"Forecast: {sig.get('forecast_bias', 'neutral').upper()} "
+                        f"(heuristic strength {sig.get('forecast_strength', 0)}/100)\\n"
+                    )
+                msg += f"  Signals: {', '.join(sig['signals'][:4])}\\n"
+                if 'rsi' in sig: msg += f"  RSI: {sig['rsi']:.1f}\\n"
 
             msg += "\n"
             
