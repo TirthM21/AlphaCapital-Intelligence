@@ -151,15 +151,15 @@ class OptimizedBatchProcessor:
             self.last_request_time = time.time()
 
     def fetch_spy_data(self) -> bool:
-        """Fetch SPY benchmark data."""
+        """Fetch NIFTY 50 benchmark data for the NSE equity universe."""
         try:
-            logger.info("Fetching SPY data...")
+            logger.info("Fetching NIFTY 50 (^NSEI) benchmark data...")
             # Use 1 year for price data (not 2 years - 50% less data)
             # Use same fetcher as stocks for consistency
             if self.use_git_storage and self.git_fetcher:
-                spy_hist = self.git_fetcher.fetch_price_fresh('SPY')
+                spy_hist = self.git_fetcher.fetch_price_fresh('^NSEI')
             else:
-                spy_hist = self.fetcher.fetch_price_history('SPY', period='1y')
+                spy_hist = self.fetcher.fetch_price_history('^NSEI', period='1y')
 
             if spy_hist.empty:
                 logger.error("Failed to fetch SPY data")
@@ -173,7 +173,7 @@ class OptimizedBatchProcessor:
 
             self.spy_data = spy_hist
             self.spy_price = spy_hist['Close'].iloc[-1]
-            logger.info(f"SPY ready: {len(spy_hist)} days, ${self.spy_price:.2f}")
+            logger.info(f"NIFTY 50 ready: {len(spy_hist)} days, {self.spy_price:.2f}")
             return True
 
         except Exception as e:
