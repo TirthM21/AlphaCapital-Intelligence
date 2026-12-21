@@ -74,7 +74,7 @@ def run_piped_scan(ticker: str, df: pd.DataFrame, pipe_type: int) -> Dict:
             _count_signals(signals, ["Golden Cross", "Higher High / Higher Low Trend"]) > 0
             and base.get('lorentzian', 0) >= 65
             and _count_signals(signals, ["Near 52-Week High Case", "52-Week High Breakout", "Volume Breakout"]) > 0
-            and base.get('bullish_score', 0) > base.get('bearish_score', 0)
+            and base.get('combined_bias') == 'bullish'
             and not _has_signal(signals, "Lower High / Lower Low Trend")
         ):
             setup_found = True
@@ -93,7 +93,7 @@ def run_piped_scan(ticker: str, df: pd.DataFrame, pipe_type: int) -> Dict:
                 "CCI Low",
                 "MFI Low",
             ]) > 0
-            and base.get('bullish_score', 0) >= base.get('bearish_score', 0)
+            and base.get('combined_bias') == 'bullish'
             and not _has_signal(signals, "Lower High / Lower Low Trend")
         ):
             setup_found = True
