@@ -31,68 +31,128 @@ logger = logging.getLogger(__name__)
 
 
 def generate_buy_charts(results: list, report_dir: Path, timestamp: str) -> list:
-    """Create one candlestick + Ichimoku Cloud chart for every confirmed Buy."""
+    """Create a price chart plus MicroQuant-style volatility-adjusted value chart."""
+    from src.analysis.valuecharts import (
+        calculate_valuecharts, value_zone_color, ZONE_LABELS
+    )
+
     chart_files = []
     buy_results = [item for item in results
                    if item.get("combined_bias") == "bullish" and item.get("chart_data")]
     for item in buy_results:
         data = pd.DataFrame(item["chart_data"])
         required = {"Open", "High", "Low", "Close"}
-        if not required.issubset(data.columns) or len(data) < 30:
+        if not required.issubset(data.columns) or len(data) < 10:
             continue
         for column in required:
             data[column] = pd.to_numeric(data[column], errors="coerce")
         data = data.dropna(subset=list(required)).tail(120).reset_index(drop=True)
-        if len(data) < 30:
+        if len(data) < 10:
             continue
-        high, low = data["High"], data["Low"]
-        tenkan = (high.rolling(9).max() + low.rolling(9).min()) / 2
-        kijun = (high.rolling(26).max() + low.rolling(26).min()) / 2
-        # Ichimoku leading spans are plotted 26 sessions forward.
-        span_a = (tenkan + kijun) / 2
-        span_b = (high.rolling(52).max() + low.rolling(52).min()) / 2
+
+        values = calculate_valuecharts(data)
+        valid = values.dropna(subset=["VC_Close", "VC_Open", "VC_High", "VC_Low"])
+        if valid.empty:
+            continue
+
         x = list(range(len(data)))
-        cloud_x = list(range(26, len(data) + 26))
-        fig, ax = plt.subplots(figsize=(14, 7))
+        fig, (price_ax, value_ax, profile_ax) = plt.subplots(
+            1, 3, figsize=(17, 7),
+            gridspec_kw={"width_ratios": [2.3, 2.3, 0.8]},
+        )
+        fig.subplots_adjust(wspace=0.28)
+
+        # Conventional OHLC candlesticks above the value oscillator.
         for i, row in data.iterrows():
             rising = row["Close"] >= row["Open"]
-            ax.vlines(i, row["Low"], row["High"], linewidth=0.8)
+            color = "#2ca25f" if rising else "#d9534f"
+            price_ax.vlines(i, row["Low"], row["High"], color=color, linewidth=0.8)
             bottom = min(row["Open"], row["Close"])
             height = max(abs(row["Close"] - row["Open"]), max(row["Close"] * 0.0005, 0.001))
-            ax.add_patch(Rectangle((i - 0.3, bottom), 0.6, height,
-                                   fill=rising, alpha=0.75, linewidth=0.8))
-        ax.plot(x, tenkan, linewidth=1, label="Tenkan-sen (9)")
-        ax.plot(x, kijun, linewidth=1, label="Kijun-sen (26)")
-        ax.plot(cloud_x, span_a, linewidth=0.9, label="Senkou Span A")
-        ax.plot(cloud_x, span_b, linewidth=0.9, label="Senkou Span B")
-        ax.fill_between(cloud_x, span_a.to_numpy(dtype=float), span_b.to_numpy(dtype=float),
-                        where=(span_a >= span_b).fillna(False).to_numpy(),
-                        alpha=0.16, interpolate=True, label="Bullish Ichimoku Cloud")
-        ax.fill_between(cloud_x, span_a.to_numpy(dtype=float), span_b.to_numpy(dtype=float),
-                        where=(span_a < span_b).fillna(False).to_numpy(),
-                        alpha=0.10, interpolate=True, label="Bearish Ichimoku Cloud")
-        ax.set_xlim(0, len(data) + 25)
-        ax.set_title(f'{item.get("ticker", "Stock")} | Confirmed BUY | Ichimoku Cloud')
-        ax.set_ylabel("Price")
-        ax.grid(True, alpha=0.2)
-        ax.legend(loc="best", fontsize=8)
+            price_ax.add_patch(Rectangle(
+                (i - 0.3, bottom), 0.6, height,
+                facecolor=color, edgecolor=color, alpha=0.8, linewidth=0.6
+            ))
+        price_ax.set_title(f'{item.get("ticker", "Stock")} | Price')
+        price_ax.set_ylabel("Price")
+        price_ax.grid(True, alpha=0.18)
+
+        # Five valuation states using the three colour families in the public guide.
+        zone_edges = [-3.0, -2.0, -1.0, 1.0, 2.0, 3.0]
+        zone_labels = [
+            ZONE_LABELS[0], ZONE_LABELS[1], ZONE_LABELS[2],
+            ZONE_LABELS[3], ZONE_LABELS[4],
+        ]
+        zone_colors = [value_zone_color(label) for label in zone_labels]
+        for left, right, color in zip(zone_edges[:-1], zone_edges[1:], zone_colors):
+            value_ax.axhspan(left, right, color=color, alpha=0.16, linewidth=0)
+        value_ax.axhline(0, color="black", linewidth=0.7, alpha=0.6)
+        for i, row in valid.iterrows():
+            color = value_zone_color(row["VC_Zone"])
+            value_ax.vlines(i, row["VC_Low"], row["VC_High"], color=color, linewidth=1.0)
+            value_ax.vlines(i, row["VC_Open"], row["VC_Close"], color=color, linewidth=3.0)
+        value_ax.set_ylim(-3.2, 3.2)
+        value_ax.set_yticks([-2.5, -1.5, 0, 1.5, 2.5])
+        value_ax.set_yticklabels([
+            "Deep\nUndervalued", "Moderate\nUndervalued", "Fair\nValue",
+            "Moderate\nOvervalued", "Deep\nOvervalued"
+        ], fontsize=7)
+        value_ax.set_title("ValueCharts-style | Dynamic Volatility Units")
+        value_ax.set_ylabel("Relative value (DVUs)")
+        value_ax.grid(True, axis="x", alpha=0.15)
+
+        # Price Action Profile: frequency of normalized closes in DVU buckets.
+        profile_values = valid["VC_Close"].clip(-3.0, 3.0)
+        bins = np.linspace(-3.0, 3.0, 25)
+        counts, edges = np.histogram(profile_values, bins=bins)
+        centers = (edges[:-1] + edges[1:]) / 2
+        profile_colors = [
+            value_zone_color(
+                ZONE_LABELS[0] if v <= -2 else
+                ZONE_LABELS[1] if v <= -1 else
+                ZONE_LABELS[2] if v < 1 else
+                ZONE_LABELS[3] if v < 2 else ZONE_LABELS[4]
+            ) for v in centers
+        ]
+        profile_ax.barh(centers, counts, height=(edges[1] - edges[0]) * 0.9,
+                        color=profile_colors, alpha=0.8)
+        profile_ax.set_ylim(-3.2, 3.2)
+        profile_ax.set_title("Price\nAction\nProfile", fontsize=9)
+        profile_ax.set_xlabel("Bars")
+        profile_ax.grid(True, axis="x", alpha=0.15)
+
+        latest = valid.iloc[-1]
+        current_zone = latest["VC_Zone"]
+        current_value = latest["VC_Close"]
+        value_ax.text(
+            0.02, 0.02,
+            f"Latest: {current_zone} ({current_value:+.2f} DVU)\n"
+            "Bands: ±1 / ±2 DVU display thresholds",
+            transform=value_ax.transAxes, fontsize=7, va="bottom",
+            bbox={"boxstyle": "round", "alpha": 0.12}
+        )
         probability = item.get("historical_probability")
         samples = item.get("historical_samples", 0)
         prob_text = (f"Historical next-session hit rate: {probability}% (n={samples})"
                      if probability is not None else
                      f"Historical hit rate unavailable (n={samples}; minimum sample not met)")
         signals = ", ".join(item.get("signals", [])[:5])
-        ax.text(0.01, 0.02, f"{prob_text}\nSignals: {signals}",
-                transform=ax.transAxes, fontsize=8, va="bottom",
-                bbox={"boxstyle": "round", "alpha": 0.12})
-        fig.tight_layout()
+        price_ax.text(
+            0.01, 0.02, f"{prob_text}\nSignals: {signals}",
+            transform=price_ax.transAxes, fontsize=7, va="bottom",
+            bbox={"boxstyle": "round", "alpha": 0.12}
+        )
+        fig.suptitle(
+            f'{item.get("ticker", "Stock")} | Confirmed BUY | '
+            "Volatility-Adjusted Value Chart",
+            fontsize=12
+        )
         safe_ticker = str(item.get("ticker", "stock")).replace("/", "_").replace(".", "_")
-        path = report_dir / f"{safe_ticker}_{timestamp}_ichimoku.png"
-        fig.savefig(path, dpi=130)
+        path = report_dir / f"{safe_ticker}_{timestamp}_valuecharts.png"
+        fig.savefig(path, dpi=140, bbox_inches="tight")
         plt.close(fig)
         chart_files.append(path)
     return chart_files
-
 
 def generate_report(results: list, title: str):
     """Generate and display a report of the signals found."""
@@ -162,7 +222,7 @@ def generate_report(results: list, title: str):
             report_lines.append(row)
             
     chart_files = generate_buy_charts(results, report_dir, timestamp)
-    report_lines.append(f"\nBUY CHARTS: {len(chart_files)} generated (one Ichimoku Cloud candlestick chart per confirmed BUY).")
+    report_lines.append(f"\nBUY CHARTS: {len(chart_files)} generated (price + volatility-adjusted ValueCharts-style valuation chart per confirmed BUY).")
     for chart_path in chart_files:
         report_lines.append(f"  • {chart_path}")
 
