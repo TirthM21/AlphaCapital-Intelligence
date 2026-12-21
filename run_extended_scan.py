@@ -47,9 +47,11 @@ def generate_buy_charts(results: list, report_dir: Path, timestamp: str) -> list
         high, low = data["High"], data["Low"]
         tenkan = (high.rolling(9).max() + low.rolling(9).min()) / 2
         kijun = (high.rolling(26).max() + low.rolling(26).min()) / 2
-        span_a = ((tenkan + kijun) / 2).shift(26)
-        span_b = ((high.rolling(52).max() + low.rolling(52).min()) / 2).shift(26)
+        # Ichimoku leading spans are plotted 26 sessions forward.
+        span_a = (tenkan + kijun) / 2
+        span_b = (high.rolling(52).max() + low.rolling(52).min()) / 2
         x = list(range(len(data)))
+        cloud_x = list(range(26, len(data) + 26))
         fig, ax = plt.subplots(figsize=(14, 7))
         for i, row in data.iterrows():
             rising = row["Close"] >= row["Open"]
@@ -60,14 +62,15 @@ def generate_buy_charts(results: list, report_dir: Path, timestamp: str) -> list
                                    fill=rising, alpha=0.75, linewidth=0.8))
         ax.plot(x, tenkan, linewidth=1, label="Tenkan-sen (9)")
         ax.plot(x, kijun, linewidth=1, label="Kijun-sen (26)")
-        ax.plot(x, span_a, linewidth=0.9, label="Senkou Span A")
-        ax.plot(x, span_b, linewidth=0.9, label="Senkou Span B")
-        ax.fill_between(x, span_a.to_numpy(dtype=float), span_b.to_numpy(dtype=float),
+        ax.plot(cloud_x, span_a, linewidth=0.9, label="Senkou Span A")
+        ax.plot(cloud_x, span_b, linewidth=0.9, label="Senkou Span B")
+        ax.fill_between(cloud_x, span_a.to_numpy(dtype=float), span_b.to_numpy(dtype=float),
                         where=(span_a >= span_b).fillna(False).to_numpy(),
                         alpha=0.16, interpolate=True, label="Bullish Ichimoku Cloud")
-        ax.fill_between(x, span_a.to_numpy(dtype=float), span_b.to_numpy(dtype=float),
+        ax.fill_between(cloud_x, span_a.to_numpy(dtype=float), span_b.to_numpy(dtype=float),
                         where=(span_a < span_b).fillna(False).to_numpy(),
                         alpha=0.10, interpolate=True, label="Bearish Ichimoku Cloud")
+        ax.set_xlim(0, len(data) + 25)
         ax.set_title(f'{item.get("ticker", "Stock")} | Confirmed BUY | Ichimoku Cloud')
         ax.set_ylabel("Price")
         ax.grid(True, alpha=0.2)
