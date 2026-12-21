@@ -168,7 +168,7 @@ def main():
     results = []
     cache = MarketDataCache()
     fetcher = YahooFinanceFetcher()
-    strategy_cache_key = f"pipe_{args.pipe}" if args.pipe else "extended"
+    strategy_cache_key = f"pipe_{args.pipe}_direction_v2" if args.pipe else "extended_direction_v2"
     
     # --- OPTIMIZED BATCH PROCESSING ---
     from concurrent.futures import ThreadPoolExecutor, as_completed
