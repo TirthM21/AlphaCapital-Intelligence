@@ -36,21 +36,19 @@ from .indicators import (
 logger = logging.getLogger(__name__)
 
 
+# Only directional evidence belongs in these lists. Oversold/overbought,
+# support/resistance proximity, volume spikes and volatility squeezes are
+# context/setup conditions, not directional confirmations by themselves.
 BULLISH_SIGNAL_TOKENS = (
     "Bullish",
     "Golden Cross",
     "Higher High / Higher Low Trend",
-    "Potential Support Bounce Zone",
-    "TTM Squeeze",
-    "Squeeze Breakout",
     "Upper Keltner Breakout",
-    "MFI Low",
-    "CCI Low",
-    "RSI Oversold",
-    "Near 52-Week High Case",
-    "Volume Breakout",
-    "Stopping Volume",
-    "Absorption",
+    "52-Week High Breakout",
+    "Aroon Bullish Crossover",
+    "MACD Momentum Improving",
+    "VSA: Stopping Volume",
+    "VSA: Effort without Result (Absorption)",
 )
 
 BULLISH_REVERSAL_TOKENS = (
@@ -64,15 +62,42 @@ BEARISH_SIGNAL_TOKENS = (
     "Bearish",
     "Death Cross",
     "Lower High / Lower Low Trend",
+    "52-Week Low",
+    "Lower Keltner Breakdown",
+    "VSA: No Demand",
+    "MACD Momentum Deteriorating",
     "RSI Overbought",
     "MFI High",
     "CCI High",
-    "52-Week Low",
-    "Lower Keltner Breakdown",
-    "No Demand",
-    "Weakness",
-    "MACD Momentum Deteriorating",
+    "Candlestick: Shooting Star",
 )
+
+def _signal_direction(signal: str) -> str:
+    """Return a direction only for explicit directional evidence."""
+    if any(token in signal for token in BULLISH_SIGNAL_TOKENS + BULLISH_REVERSAL_TOKENS):
+        return "bullish"
+    if any(token in signal for token in BEARISH_SIGNAL_TOKENS):
+        return "bearish"
+    return "neutral"
+
+def _summarize_signal_direction(signals: List[str]) -> Dict:
+    """Summarize directional evidence without forcing a false consensus."""
+    bullish = sum(_signal_direction(signal) == "bullish" for signal in signals)
+    bearish = sum(_signal_direction(signal) == "bearish" for signal in signals)
+    if bullish and bearish:
+        bias = "bullish" if bullish > bearish else "bearish" if bearish > bullish else "mixed"
+    elif bullish:
+        bias = "bullish"
+    elif bearish:
+        bias = "bearish"
+    else:
+        bias = "neutral"
+    return {
+        "bullish_score": bullish,
+        "bearish_score": bearish,
+        "directional_bias": bias,
+        "conflicting_signals": bool(bullish and bearish),
+    }
 
 
 def _is_valid_number(value: float) -> bool:
@@ -297,7 +322,7 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
     if sr.get('resistance_52w', 0) and close.iloc[-1] > sr['resistance_52w'] * 0.98:
         _append_signal(signals, "Near 52-Week High Case")
     if sr.get('support_52w', 0) and close.iloc[-1] < sr['support_52w'] * 1.02:
-        _append_signal(signals, "Potential Support Bounce Zone")
+        _append_signal(signals, "Near 52-Week Support (reversal unconfirmed)")
         
     # 8b. Fibonacci Awareness
     fib = calculate_fibonacci_levels(sr['resistance_52w'], sr['support_52w'])
@@ -325,21 +350,9 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
         
     # 10. "AI" Style Prediction Score (Weighted probability)
     prediction_score = pred_data['score']
-    # Adjust based on other signals
-    if signals and any(
-        any(token in signal for token in BULLISH_SIGNAL_TOKENS + BULLISH_REVERSAL_TOKENS)
-        for signal in signals
-    ):
-        prediction_score += 15
-
-    bullish_score = sum(
-        any(token in sig for token in BULLISH_SIGNAL_TOKENS + BULLISH_REVERSAL_TOKENS)
-        for sig in signals
-    )
-    bearish_score = sum(
-        any(token in sig for token in BEARISH_SIGNAL_TOKENS)
-        for sig in signals
-    )
+    # Do not add an arbitrary bullish bonus: it biased the forecast upward
+    # whenever even one bullish token appeared, regardless of bearish evidence.
+    direction_summary = _summarize_signal_direction(signals)
 
     return {
         'ticker': ticker,
@@ -349,8 +362,7 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
         'volume_ratio': round(vol.iloc[-1] / vol.iloc[-50:-1].mean(), 2) if len(vol) > 50 else 1.0,
         'prediction_score': min(100, prediction_score),
         'lorentzian': round(lorentz_score, 1),
-        'bullish_score': bullish_score,
-        'bearish_score': bearish_score,
+        **direction_summary,
         'next_day_forecast': prediction_text,
         'levels': sr,
         'fib_levels': fib
