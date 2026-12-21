@@ -108,7 +108,7 @@ def generate_report(results: list, title: str):
     report_lines.append(f"EXTENDED SCAN REPORT: {title}")
     report_lines.append(f"Generated at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     report_lines.append("="*80)
-    report_lines.append("TESTING STATUS: Regression suite passed on latest GitHub Actions run; live-market validation is separate.")
+    report_lines.append("TESTING STATUS: Automated regression tests are run in GitHub Actions on each push; latest run status is available in the repository Actions tab. Live-market validation remains pending.")
     report_lines.append("PROBABILITY: Walk-forward historical next-session hit rate; shown only with at least 20 matching observations. Not a guarantee or independently calibrated probability.")
     
     if not results:
