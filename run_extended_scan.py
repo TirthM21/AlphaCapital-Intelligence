@@ -18,7 +18,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 
 from src.data.universe_fetcher import StockUniverseFetcher
 from src.screening.extended_signals import score_extended_signals
-from src.screening.quant_research import assign_cross_sectional_ranks
+from src.screening.quant_research import assign_cross_sectional_ranks, latest_factor_snapshot
 from src.screening.piped_scanners import run_piped_scan
 from src.notifications.telegram_notifier import TelegramNotifier
 from src.analysis.backtest_engine import calculate_returns, format_performance_summary
@@ -155,7 +155,7 @@ def generate_report(results: list, title: str):
     # Let's just use a fixed limit if the user wants it short.
     
     report_lines.append(f"\nDETAILED SIGNALS (Top {limit}):")
-    for res in sorted(results, key=lambda x: (x.get("quant_rank_score") is not None, x.get("quant_rank_score") or -1), reverse=True)[:limit]:
+    for res in sorted([r for r in results if r.get("signals")], key=lambda x: (x.get("quant_rank_score") is not None, x.get("quant_rank_score") or -1), reverse=True)[:limit]:
         if res.get('signals'):
             price = res.get('price', 0)
             technical_bias = res.get('directional_bias', 'neutral').upper()
@@ -308,7 +308,7 @@ def main():
     results = []
     cache = MarketDataCache()
     fetcher = YahooFinanceFetcher()
-    strategy_cache_key = f"pipe_{args.pipe}_quant_v4" if args.pipe else "extended_quant_v4"
+    strategy_cache_key = f"pipe_{args.pipe}_quant_v5" if args.pipe else "extended_quant_v5"
     
     # --- OPTIMIZED BATCH PROCESSING ---
     from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -362,6 +362,7 @@ def main():
                     res = run_piped_scan(ticker, df, args.pipe)
                 else:
                     res = score_extended_signals(ticker, df)
+                res.setdefault("quant_factors", latest_factor_snapshot(df))
                 
                 if res.get('signals'):
                     res['date'] = df.index[-1]
@@ -377,9 +378,9 @@ def main():
                     cache.save_signal_result(ticker, res, strategy=strategy_cache_key)
                     return res
 
-                empty_res = {'ticker': ticker, 'signals': [], 'date': df.index[-1]}
+                empty_res = {"ticker": ticker, "signals": [], "date": df.index[-1], "quant_factors": latest_factor_snapshot(df)}
                 cache.save_signal_result(ticker, empty_res, strategy=strategy_cache_key)
-                return None
+                return empty_res
             except Exception as e:
                 logger.error(f"Error analyzing {ticker}: {e}")
                 return None
@@ -404,12 +405,12 @@ def main():
         print("\n" + "="*80)
         print("HISTORIC BACKTEST RESULTS (Signals from 30 days ago)")
         print("="*80)
-        print(format_performance_summary(results))
+        print(format_performance_summary([r for r in results if r.get("signals")]))
 
     # Optional Telegram Notification
     telegram = TelegramNotifier()
     if results:
-        telegram.send_signals(results, title)
+        telegram.send_signals([r for r in results if r.get("signals")], title)
 
 if __name__ == '__main__':
     main()
