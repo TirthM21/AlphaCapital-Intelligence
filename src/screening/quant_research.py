@@ -79,7 +79,7 @@ def lorentzian_knn_score(df,horizon=5,lookback=180,neighbors=15,min_samples=40):
 def triple_barrier_labels(df,horizon=5,volatility_window=20,pt_sl=1.5):
     """Volatility-scaled triple barriers; same-bar double touches resolve adversely."""
     x=_ohlcv(df); c=x.Close; sigma=np.log(c).diff().rolling(volatility_window,min_periods=volatility_window).std()
-    labels=np.full(len(x),np.nan); ends=np.full(len(x),None,dtype=object)
+    labels=np.full(len(x),np.nan); ends=np.full(len(x),None,dtype=object); event_returns=np.full(len(x),np.nan)
     for i in range(len(x)-horizon):
         s=sigma.iloc[i]; entry=c.iloc[i]
         if not np.isfinite(s) or s<=0 or entry<=0: continue
@@ -90,7 +90,10 @@ def triple_barrier_labels(df,horizon=5,volatility_window=20,pt_sl=1.5):
             if hit_up or hit_down:
                 label=-1 if hit_down else 1; end=j; break
         labels[i]=label; ends[i]=x.index[end]
-    return pd.DataFrame({"label":labels,"event_end":ends},index=x.index)
+        if label == 1: event_returns[i]=up/entry-1.0
+        elif label == -1: event_returns[i]=down/entry-1.0
+        else: event_returns[i]=c.iloc[end]/entry-1.0
+    return pd.DataFrame({"label":labels,"event_end":ends,"event_return":event_returns},index=x.index)
 
 class PurgedWalkForwardSplit:
     """Expanding chronological folds; remove training events whose labels overlap test."""
@@ -131,3 +134,89 @@ def evaluate_predictions(y_true,probability_up,returns=None):
         wealth=np.cumprod(1+np.nan_to_num(strat,nan=0)); peak=np.maximum.accumulate(wealth)
         out["max_drawdown"]=float(np.min(wealth/np.maximum(peak,1e-12)-1))
     return out
+
+def build_panel(history_by_ticker, horizon=5, pt_sl=1.5):
+    """Build a pooled point-in-time panel with causal features and triple-barrier outcomes."""
+    blocks=[]
+    for ticker, raw in history_by_ticker.items():
+        if raw is None or len(raw)<160:
+            continue
+        try:
+            x=_ohlcv(raw)
+            features=factor_features(x)
+            outcomes=triple_barrier_labels(x,horizon=horizon,pt_sl=pt_sl)
+            block=features.join(outcomes).dropna(subset=list(FACTOR_COLUMNS)+["label","event_end","event_return"])
+            if block.empty:
+                continue
+            block["ticker"]=str(ticker)
+            block["date"]=block.index
+            blocks.append(block.reset_index(drop=True))
+        except (ValueError,KeyError,TypeError):
+            continue
+    if not blocks:
+        return pd.DataFrame()
+    return pd.concat(blocks,ignore_index=True).sort_values(["date","ticker"]).reset_index(drop=True)
+
+
+def walk_forward_model_backtest(panel, n_splits=5, threshold=0.55, cost_bps=20):
+    """Elastic-net logistic triple-barrier model with purged expanding-window evaluation."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import RobustScaler
+    from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
+
+    required=list(FACTOR_COLUMNS)+["label","event_end","event_return","date"]
+    if panel is None or panel.empty or not set(required).issubset(panel.columns):
+        return {"error":"Insufficient labelled panel"}
+    data=panel.dropna(subset=required).copy().reset_index(drop=True)
+    data["date"]=pd.to_datetime(data["date"])
+    data["event_end"]=pd.to_datetime(data["event_end"])
+    y=(data["label"].astype(int)==1).astype(int).to_numpy()
+    splitter=PurgedWalkForwardSplit(n_splits=n_splits,min_train_fraction=0.5)
+    observations=[]
+    for train_idx,test_idx in splitter.split(data["date"],data["event_end"]):
+        if len(np.unique(y[train_idx]))<2 or len(test_idx)==0:
+            continue
+        model=make_pipeline(
+            RobustScaler(quantile_range=(10,90)),
+            LogisticRegression(penalty="elasticnet",solver="saga",l1_ratio=0.15,
+                               C=0.25,class_weight="balanced",max_iter=500,
+                               random_state=42,tol=1e-3)
+        )
+        model.fit(data.iloc[train_idx][list(FACTOR_COLUMNS)],y[train_idx])
+        probabilities=model.predict_proba(data.iloc[test_idx][list(FACTOR_COLUMNS)])[:,1]
+        test=data.iloc[test_idx]
+        for j,p in enumerate(probabilities):
+            observations.append({
+                "date":test.iloc[j]["date"],"y":int(y[test_idx[j]]),
+                "probability":float(p),
+                "net_return":float(test.iloc[j]["event_return"]-cost_bps/10000.0),
+            })
+    if not observations:
+        return {"error":"No valid out-of-sample folds; increase history or universe size"}
+    out=pd.DataFrame(observations)
+    y_true=out["y"].to_numpy(); prob=out["probability"].to_numpy()
+    take=prob>=threshold
+    selected=out.loc[take].copy()
+    daily=(selected.groupby("date")["net_return"].mean()
+           .reindex(sorted(out["date"].unique()),fill_value=0.0))
+    daily_values=daily.to_numpy(dtype=float)
+    wealth=np.cumprod(1.0+daily_values)
+    peak=np.maximum.accumulate(wealth)
+    sd=float(np.std(daily_values,ddof=1)) if len(daily_values)>1 else 0.0
+    precision=float(selected["y"].mean()) if len(selected) else float("nan")
+    recall=float(((prob>=threshold)&(y_true==1)).sum()/max(1,(y_true==1).sum()))
+    return {
+        "model":"elastic_net_logistic_triple_barrier",
+        "validation":"purged_expanding_walk_forward",
+        "threshold":float(threshold),"round_trip_cost_bps":int(cost_bps),
+        "observations":int(len(out)),"trades":int(len(selected)),
+        "trade_fraction":float(take.mean()),"precision":precision,"recall":recall,
+        "brier_score":float(brier_score_loss(y_true,prob)),
+        "log_loss":float(log_loss(y_true,np.clip(prob,1e-6,1-1e-6),labels=[0,1])),
+        "roc_auc":float(roc_auc_score(y_true,prob)) if len(np.unique(y_true))==2 else float("nan"),
+        "mean_net_trade_return":float(selected["net_return"].mean()) if len(selected) else float("nan"),
+        "daily_portfolio_sharpe":float(daily_values.mean()/sd*np.sqrt(252)) if sd>0 else float("nan"),
+        "max_drawdown":float(np.min(wealth/np.maximum(peak,1e-12)-1.0)),
+        "daily_returns":daily,
+    }
