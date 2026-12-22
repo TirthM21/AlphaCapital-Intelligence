@@ -35,9 +35,15 @@ class NSEFetcher:
         ]
 
     def _fetch_index_symbols(self, index_name: str) -> List[str]:
-        """Fetch constituents from NSE's current equity-stock-indices API."""
+        """Fetch index constituents, falling back to the official Nifty Indices CSV.
+
+        NSE's website frequently returns HTTP 403 from hosted CI runners. The
+        Nifty Indices constituent files provide an independent official source
+        for supported indices, so a temporary NSE block does not abort scans.
+        """
         session = requests.Session()
         session.headers.update(self.headers)
+        symbols = []
         try:
             # NSE requires a homepage request first so the session receives cookies.
             landing = session.get("https://www.nseindia.com", timeout=15)
@@ -50,7 +56,6 @@ class NSEFetcher:
             response.raise_for_status()
             payload = response.json()
             rows = payload.get("data", []) if isinstance(payload, dict) else []
-            symbols = []
             for row in rows:
                 if not isinstance(row, dict):
                     continue
@@ -58,16 +63,50 @@ class NSEFetcher:
                 if symbol and symbol != index_name.strip().upper():
                     symbols.append(symbol)
             symbols = sorted(set(symbols))
-            if not symbols:
-                logger.warning("NSE returned no constituents for index %s", index_name)
-            else:
+            if symbols:
                 logger.info("Fetched %s constituents for %s from NSE API", len(symbols), index_name)
-            return symbols
+                return symbols
+            logger.warning("NSE returned no constituents for index %s; trying official CSV fallback", index_name)
         except (requests.RequestException, ValueError, TypeError) as exc:
-            logger.error("NSE index API failed for %s: %s", index_name, exc)
-            return []
+            logger.warning("NSE index API failed for %s: %s; trying official CSV fallback", index_name, exc)
         finally:
             session.close()
+
+        # Nifty Indices publishes official constituent CSVs independently of
+        # the NSE website. Keep this mapping explicit: unknown indices must
+        # return an empty result rather than silently scanning the wrong list.
+        index_csvs = {
+            "NIFTY 50": "https://www.niftyindices.com/IndexConstituent/ind_nifty50list.csv",
+        }
+        csv_url = index_csvs.get(index_name.strip().upper())
+        if csv_url:
+            try:
+                csv_headers = dict(self.headers)
+                csv_headers["Referer"] = "https://www.niftyindices.com/"
+                response = requests.get(csv_url, headers=csv_headers, timeout=25)
+                response.raise_for_status()
+                frame = pd.read_csv(StringIO(response.text))
+                symbol_column = next(
+                    (column for column in ("Symbol", "SYMBOL") if column in frame.columns),
+                    None,
+                )
+                if symbol_column:
+                    csv_symbols = (
+                        frame[symbol_column].dropna().astype(str).str.strip().str.upper()
+                        .loc[lambda values: values.ne("")]
+                        .drop_duplicates().tolist()
+                    )
+                    if csv_symbols:
+                        logger.info(
+                            "Fetched %s constituents for %s from official Nifty Indices CSV",
+                            len(csv_symbols), index_name,
+                        )
+                        return csv_symbols
+                logger.error("Official constituent CSV had no usable symbol column for %s", index_name)
+            except (requests.RequestException, ValueError, pd.errors.ParserError) as exc:
+                logger.error("Official constituent CSV fallback failed for %s: %s", index_name, exc)
+
+        return []
 
     def get_all_equity_stocks(self) -> List[str]:
         """Fetch all equity symbols from NSE's security-wise CSV."""
