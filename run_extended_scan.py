@@ -32,7 +32,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def generate_buy_charts(results: list, report_dir: Path, timestamp: str) -> list:
+def generate_aligned_bullish_charts(results: list, report_dir: Path, timestamp: str) -> list:
     """Create a single-panel, candlestick-free ValueCharts-style chart."""
     from src.analysis.valuecharts import calculate_valuecharts, value_zone_color, ZONE_LABELS
 
@@ -179,13 +179,13 @@ def generate_report(results: list, title: str):
             row = (
                 f"{res['ticker']:<12} | {price:<10.2f} | {res.get('rsi', 0):<6.1f}{rank_text}"
                 f" | FINAL: {combined_bias} ({bias_status})"
-                f" | TECH: {technical_bias} | FORECAST: {forecast_bias}"
+                f" | TECH: {technical_bias} | RULE-BASED VIEW: {forecast_bias}"
                 f" ({forecast_strength}/100){probability_text}{levels} | {sigs_str}"
             )
             report_lines.append(row)
             
-    chart_files = generate_buy_charts(results, report_dir, timestamp)
-    report_lines.append(f"\nBUY CHARTS: {len(chart_files)} generated (single-panel, candlestick-free ValueCharts-style chart per confirmed BUY).")
+    chart_files = generate_aligned_bullish_charts(results, report_dir, timestamp)
+    report_lines.append(f"\nALIGNED BULLISH CHARTS: {len(chart_files)} generated (single-panel, candlestick-free ValueCharts-style chart per aligned bullish screen).")
     for chart_path in chart_files:
         report_lines.append(f"  • {chart_path}")
 
@@ -210,7 +210,7 @@ def generate_report(results: list, title: str):
                   fontsize=17, weight="bold", va="top")
         page.text(0.07, 0.91, f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
                   fontsize=9, va="top")
-        page.text(0.07, 0.875, f"Stocks with signals: {sum(bool(r.get('signals')) for r in results)} | BUY charts: {len(chart_files)}",
+        page.text(0.07, 0.875, f"Stocks with signals: {sum(bool(r.get('signals')) for r in results)} | aligned bullish charts: {len(chart_files)}",
                   fontsize=10, va="top")
         y = 0.83
         for line in report_lines:
