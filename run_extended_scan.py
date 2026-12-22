@@ -18,6 +18,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 
 from src.data.universe_fetcher import StockUniverseFetcher
 from src.screening.extended_signals import score_extended_signals
+from src.screening.quant_research import assign_cross_sectional_ranks
 from src.screening.piped_scanners import run_piped_scan
 from src.notifications.telegram_notifier import TelegramNotifier
 from src.analysis.backtest_engine import calculate_returns, format_performance_summary
@@ -102,10 +103,7 @@ def generate_buy_charts(results: list, report_dir: Path, timestamp: str) -> list
             ax.spines[spine].set_visible(False)
         ax.spines["right"].set_color("#d0d5dd")
         ax.legend(loc="upper left", frameon=False, fontsize=8)
-        prob = item.get("historical_probability")
-        samples = item.get("historical_samples", 0)
-        prob_text = (f"Historical next-session hit rate: {prob}% (n={samples})" if prob is not None
-                     else f"Historical hit rate unavailable (n={samples}; minimum sample not met)")
+        prob_text = "Strategy performance not validated; chart is a technical screening view"
         signals = ", ".join(item.get("signals", [])[:5])
         fig.text(0.07, 0.025, f"{prob_text} | Signals: {signals}", fontsize=8, color="#475467")
         fig.text(0.93, 0.025, "Display thresholds: ±1 / ±2 DVU", fontsize=7,
@@ -120,6 +118,7 @@ def generate_buy_charts(results: list, report_dir: Path, timestamp: str) -> list
 
 def generate_report(results: list, title: str):
     """Generate and display a report of the signals found."""
+    results = assign_cross_sectional_ranks(results)
     # Ensure reports directory exists
     report_dir = Path("./data/reports")
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -134,7 +133,7 @@ def generate_report(results: list, title: str):
     report_lines.append(f"Generated at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     report_lines.append("="*80)
     report_lines.append("TESTING STATUS: Automated regression tests are run in GitHub Actions on each push; latest run status is available in the repository Actions tab. Live-market validation remains pending.")
-    report_lines.append("PROBABILITY: Walk-forward historical next-session hit rate; shown only with at least 20 matching observations. Not a guarantee or independently calibrated probability.")
+    report_lines.append("VALIDATION: No strategy win-rate or calibrated forecast probability is claimed. Validate the complete strategy out-of-sample before treating signals as trades.")
     
     if not results:
         report_lines.append("No signals found.")
@@ -156,7 +155,7 @@ def generate_report(results: list, title: str):
     # Let's just use a fixed limit if the user wants it short.
     
     report_lines.append(f"\nDETAILED SIGNALS (Top {limit}):")
-    for res in sorted(results, key=lambda x: len(x.get('signals', [])), reverse=True)[:limit]:
+    for res in sorted(results, key=lambda x: (x.get("quant_rank_score") is not None, x.get("quant_rank_score") or -1), reverse=True)[:limit]:
         if res.get('signals'):
             price = res.get('price', 0)
             technical_bias = res.get('directional_bias', 'neutral').upper()
@@ -166,9 +165,7 @@ def generate_report(results: list, title: str):
             forecast_strength = res.get('forecast_strength', 0)
             historical_probability = res.get("historical_probability")
             historical_samples = res.get("historical_samples", 0)
-            probability_text = (f" | HIST HIT RATE: {historical_probability}% (n={historical_samples})"
-                                if historical_probability is not None else
-                                f" | HIST HIT RATE: N/A (n={historical_samples})")
+            probability_text = " | STRATEGY HIT RATE: NOT VALIDATED"
 
             # Do not invent stop-loss/target levels for this scanner. Display
             # only levels actually calculated by a strategy.
@@ -177,8 +174,10 @@ def generate_report(results: list, title: str):
                 levels = f" | S: {res['stop']:<8.2f} T: {res['target']:<8.2f}"
 
             sigs_str = ", ".join(res['signals'][:3])
+            rank_score = res.get("quant_rank_score")
+            rank_text = f" | QUANT FACTOR RANK: {rank_score:.1f}/100" if rank_score is not None else ""
             row = (
-                f"{res['ticker']:<12} | {price:<10.2f} | {res.get('rsi', 0):<6.1f}"
+                f"{res['ticker']:<12} | {price:<10.2f} | {res.get('rsi', 0):<6.1f}{rank_text}"
                 f" | FINAL: {combined_bias} ({bias_status})"
                 f" | TECH: {technical_bias} | FORECAST: {forecast_bias}"
                 f" ({forecast_strength}/100){probability_text}{levels} | {sigs_str}"
@@ -309,7 +308,7 @@ def main():
     results = []
     cache = MarketDataCache()
     fetcher = YahooFinanceFetcher()
-    strategy_cache_key = f"pipe_{args.pipe}_direction_v3" if args.pipe else "extended_direction_v3"
+    strategy_cache_key = f"pipe_{args.pipe}_quant_v4" if args.pipe else "extended_quant_v4"
     
     # --- OPTIMIZED BATCH PROCESSING ---
     from concurrent.futures import ThreadPoolExecutor, as_completed
