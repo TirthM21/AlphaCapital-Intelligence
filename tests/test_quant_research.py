@@ -8,6 +8,8 @@ from src.screening.quant_research import (
     evaluate_predictions,
     factor_features,
     latest_factor_snapshot,
+    build_panel,
+    walk_forward_model_backtest,
     lorentzian_knn_score,
     triple_barrier_labels,
 )
@@ -75,3 +77,20 @@ def test_prediction_metrics_report_calibration_and_risk_statistics():
     assert result["observations"]==4
     assert result["brier_score"] < .1
     assert "max_drawdown" in result
+
+
+
+def test_pooled_triple_barrier_model_runs_purged_out_of_sample_folds():
+    histories={
+        "AAA.NS":sample_ohlcv(340,drift=0.0008),
+        "BBB.NS":sample_ohlcv(340,drift=-0.0002),
+        "CCC.NS":sample_ohlcv(340,drift=0.0012),
+    }
+    panel=build_panel(histories,horizon=5)
+    assert not panel.empty
+    assert {"label","event_end","event_return","ticker","date"}.issubset(panel.columns)
+    result=walk_forward_model_backtest(panel,n_splits=3,threshold=0.5,cost_bps=10)
+    assert "error" not in result
+    assert result["observations"]>0
+    assert result["validation"]=="purged_expanding_walk_forward"
+    assert "portfolio_sharpe_and_drawdown" in result
