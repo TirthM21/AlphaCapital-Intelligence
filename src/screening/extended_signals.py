@@ -23,16 +23,17 @@ from .indicators import (
     calculate_atr,
     detect_nr4_nr7,
     detect_higher_hl,
-    calculate_lorentzian,
+
     detect_vsa_signals,
     find_support_resistance,
     predict_next_day,
-    estimate_historical_directional_probability,
     calculate_aroon,
     calculate_fibonacci_levels,
     detect_candlestick_patterns,
     calculate_keltner_channels
 )
+
+from .quant_research import lorentzian_knn_score, latest_factor_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -316,11 +317,11 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
     elif hl == "lower_hl":
         _append_signal(signals, "Lower High / Lower Low Trend")
         
-    lorentz_score = calculate_lorentzian(df)
+    lorentz_score = lorentzian_knn_score(df)
     if lorentz_score >= 70:
-        _append_signal(signals, f"Lorentzian Classifier (Bullish: {lorentz_score:.1f})")
+        _append_signal(signals, f"Lorentzian KNN (Bullish score: {lorentz_score:.1f}/100)")
     elif lorentz_score <= 30:
-        _append_signal(signals, f"Lorentzian Classifier (Bearish: {lorentz_score:.1f})")
+        _append_signal(signals, f"Lorentzian KNN (Bullish score: {lorentz_score:.1f}/100)")
         
     # 7. VSA Analysis
     vsa = detect_vsa_signals(df)
@@ -357,8 +358,8 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
     # 11. Next Day AI Prediction
     pred_data = predict_next_day(df)
     prediction_text = (
-        f"Next-session technical estimate: {pred_data['prediction']} "
-        f"(heuristic strength {pred_data['confidence']}/100; not a probability)"
+        f"Next-session rule-based estimate: {pred_data['prediction']} "
+        f"(rule-based score {pred_data['confidence']}/100; not a probability)"
     )
 
     # Keep the forecast and the detected technical signals separate, then
@@ -369,16 +370,16 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
         direction_summary["directional_bias"], forecast_bias
     )
     prediction_score = pred_data["score"]
-    historical_probability = (
-        estimate_historical_directional_probability(df, combined_summary["combined_bias"])
-        if combined_summary["combined_bias"] in ("bullish", "bearish")
-        else {
-            "historical_probability": None,
-            "historical_samples": 0,
-            "historical_hits": 0,
-            "probability_method": "no_confirmed_direction",
-        }
-    )
+    # Do not publish the old heuristic hit rate as strategy performance.
+    # A valid strategy hit rate requires the complete entry/exit logic to be
+    # evaluated out-of-sample with costs and overlapping-label purging.
+    historical_probability = {
+        "historical_probability": None,
+        "historical_samples": 0,
+        "historical_hits": 0,
+        "probability_method": "not_strategy_validated",
+    }
+    quant_factors = latest_factor_snapshot(df)
 
     return {
         'ticker': ticker,
@@ -391,6 +392,8 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
         'forecast_bias': forecast_bias,
         'forecast_strength': pred_data.get('confidence', 0),
         'lorentzian': round(lorentz_score, 1),
+        'lorentzian_method': 'lorentzian_distance_knn_5d_matured_labels',
+        'quant_factors': quant_factors,
         **direction_summary,
         **combined_summary,
         'next_day_forecast': prediction_text,
