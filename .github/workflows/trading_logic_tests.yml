@@ -36,6 +36,7 @@ jobs:
             tests/test_signal_regressions.py \
             tests/test_strategy_logic_regressions.py \
             tests/test_signal_direction_consistency.py \
-            tests/test_valuecharts.py
+            tests/test_valuecharts.py \
+            tests/test_quant_research.py
 
 # Re-run regression checks after probability and report updates.
