@@ -135,7 +135,7 @@ def generate_report(results: list, title: str):
     report_lines.append("TESTING STATUS: Automated regression tests are run in GitHub Actions on each push; latest run status is available in the repository Actions tab. Live-market validation remains pending.")
     report_lines.append("VALIDATION: No strategy win-rate or calibrated forecast probability is claimed. Validate the complete strategy out-of-sample before treating signals as trades.")
     
-    if not results:
+    if not any(r.get("signals") for r in results):
         report_lines.append("No signals found.")
     # Continue to persist an empty-but-valid report and JSON file.
 
@@ -210,7 +210,7 @@ def generate_report(results: list, title: str):
                   fontsize=17, weight="bold", va="top")
         page.text(0.07, 0.91, f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
                   fontsize=9, va="top")
-        page.text(0.07, 0.875, f"Stocks with signals: {len(results)} | BUY charts: {len(chart_files)}",
+        page.text(0.07, 0.875, f"Stocks with signals: {sum(bool(r.get('signals')) for r in results)} | BUY charts: {len(chart_files)}",
                   fontsize=10, va="top")
         y = 0.83
         for line in report_lines:
