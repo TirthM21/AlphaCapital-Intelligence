@@ -49,6 +49,7 @@ BULLISH_SIGNAL_TOKENS = (
     "52-Week High Breakout",
     "Aroon Bullish Crossover",
     "MACD Momentum Improving",
+    "Lorentzian KNN (Bullish",
 )
 
 BULLISH_REVERSAL_TOKENS = (
@@ -67,6 +68,7 @@ BEARISH_SIGNAL_TOKENS = (
     "VSA: No Demand",
     "MACD Momentum Deteriorating",
     "Candlestick: Shooting Star",
+    "Lorentzian KNN (Bearish",
 )
 
 def _signal_direction(signal: str) -> str:
@@ -319,9 +321,9 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
         
     lorentz_score = lorentzian_knn_score(df)
     if lorentz_score >= 70:
-        _append_signal(signals, f"Lorentzian KNN (Bullish score: {lorentz_score:.1f}/100)")
+        _append_signal(signals, f"Lorentzian KNN (Bullish; score {lorentz_score:.1f}/100)")
     elif lorentz_score <= 30:
-        _append_signal(signals, f"Lorentzian KNN (Bullish score: {lorentz_score:.1f}/100)")
+        _append_signal(signals, f"Lorentzian KNN (Bearish; score {lorentz_score:.1f}/100)")
         
     # 7. VSA Analysis
     vsa = detect_vsa_signals(df)
