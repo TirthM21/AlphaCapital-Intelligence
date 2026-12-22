@@ -35,6 +35,7 @@ The 30 bp default is an explicit sensitivity assumption, not a claim about every
 5. Bailey, Borwein, López de Prado and Zhu (2015), *The Probability of Backtest Overfitting*, Journal of Computational Finance. https://ssrn.com/abstract=2326253
 6. Bailey and López de Prado (2014), *The Deflated Sharpe Ratio: Correcting for Selection Bias, Backtest Overfitting and Non-Normality*, Journal of Portfolio Management 40(5), 94-107. https://doi.org/10.3905/jpm.2014.40.5.094
 7. Salhi et al. (2016), *Regime switching model for financial data: Empirical risk analysis*, Physica A 461, 148-157. https://doi.org/10.1016/j.physa.2016.05.002
+8. Chui, Ranganathan, Rohit and Veeraraghavan (2023), *Momentum, reversals and liquidity: Indian evidence*, Pacific-Basin Finance Journal 82, 102193. https://doi.org/10.1016/j.pacfin.2023.102193. This is particularly relevant to NSE screening because it documents the interaction between momentum, reversal and liquidity in Indian equities.
 
 ## Limitations and next validation gates
 
