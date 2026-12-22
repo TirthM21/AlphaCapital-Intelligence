@@ -616,30 +616,13 @@ def detect_higher_hl(df: pd.DataFrame, window: int = 5) -> str:
 
 
 def calculate_lorentzian(df: pd.DataFrame, window: int = 20) -> float:
-    """A simplified 'Lorentzian Classifier' approximation.
-    
-    In a real Lorentzian classifier, we use K-Nearest Neighbors on Lorentzian distance.
-    Here we'll use a weighted score of multiple distance-based momentum features
-    to approximate the 'probability' of a move.
+    """Backward-compatible name for the Lorentzian-distance KNN bullish vote.
+
+    The result is a 0-100 weighted neighbor vote, not a calibrated probability.
+    The window argument is retained for API compatibility.
     """
-    if len(df) < window:
-        return 50.0
-        
-    # Feature 1: RSI distance from midpoint
-    rsi = calculate_rsi(df['Close'], 14).iloc[-1]
-    f1 = (rsi - 50) / 50.0 # -1 to 1
-    
-    # Feature 2: Price distance from EMA
-    ema = calculate_ema(df['Close'], 20).iloc[-1]
-    f2 = (df['Close'].iloc[-1] - ema) / ema # % distance
-    
-    # Feature 3: Volume distance from avg
-    vol_avg = df['Volume'].rolling(20).mean().iloc[-1]
-    f3 = (df['Volume'].iloc[-1] - vol_avg) / vol_avg
-    
-    # Weighted ensemble (Simplified classification)
-    score = 50 + (f1 * 20) + (f2 * 100) + (f3 * 10)
-    return max(0, min(100, score))
+    from .quant_research import lorentzian_knn_score
+    return lorentzian_knn_score(df)
 
 
 def detect_vsa_signals(df: pd.DataFrame) -> List[str]:
