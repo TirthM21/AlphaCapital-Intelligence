@@ -16,7 +16,7 @@ The former weighted RSI/EMA/volume formula has been replaced by a nearest-neighb
 For each observation, the profit and stop barriers are set using rolling daily log-return volatility scaled by the square root of the maximum holding horizon. The first barrier touched determines the event label; otherwise the vertical time barrier determines the outcome. If both price barriers are touched within the same OHLC bar, the implementation resolves the ambiguity conservatively in favor of the stop barrier. Event end timestamps are retained for purging.
 
 ### Purged expanding-window validation
-The optional research backtest pools causal factor rows across securities, fits an elastic-net logistic classifier to triple-barrier outcomes, and evaluates strictly chronological expanding folds. Training events whose label-resolution windows overlap the test period are removed. It reports out-of-sample Brier score, log loss, ROC AUC, precision, recall, net trade return, daily portfolio Sharpe and maximum drawdown. A configurable round-trip cost haircut is applied.
+The optional research backtest pools causal factor rows across securities, fits an elastic-net logistic classifier to triple-barrier outcomes, and evaluates strictly chronological expanding folds. Training events whose label-resolution windows overlap the test period are removed. It reports out-of-sample Brier score, log loss, ROC AUC, precision, recall, net trade returns and signal-date cohort returns. A configurable round-trip cost haircut is applied. It deliberately does not report annualized Sharpe or portfolio drawdown from overlapping event returns; those require a position-level portfolio simulator.
 
 Run:
 ```bash
@@ -40,7 +40,7 @@ The 30 bp default is an explicit sensitivity assumption, not a claim about every
 
 - The scanner's daily factor score is a transparent heuristic composite; weights have not been optimized or validated as profitable.
 - The five-session KNN score is a directional neighbor vote; calibration has not been fitted.
-- The pooled logistic research backtest is an initial benchmark model, not a final trading strategy. It does not yet include point-in-time fundamentals, delisted securities, corporate-action audit, exchange-specific execution simulation, market impact, borrow constraints, portfolio constraints, or a probability-of-backtest-overfitting estimate.
+- The pooled logistic research backtest is an initial benchmark model, not a final trading strategy. Barrier fills assume execution exactly at the barrier and do not yet model overnight gaps or intraday path uncertainty beyond the conservative same-bar tie rule. It does not yet include point-in-time fundamentals, delisted securities, corporate-action audit, exchange-specific execution simulation, market impact, borrow constraints, position-level portfolio constraints, a probability-of-backtest-overfitting estimate, or a deflated Sharpe ratio.
 - The research runner should be evaluated across multiple market regimes and universes, with sensitivity analysis for horizons, barrier widths, transaction costs and model hyperparameters. Do not promote a model based on one holdout or a single Sharpe ratio.
 - Historical yfinance data and the current universe may have survivorship and revision biases. Results are conditional on the data source and universe actually supplied.
 - No model is deployed to place orders.
