@@ -15,7 +15,6 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
-from matplotlib.patches import Rectangle
 
 from src.data.universe_fetcher import StockUniverseFetcher
 from src.screening.extended_signals import score_extended_signals
@@ -33,125 +32,88 @@ logger = logging.getLogger(__name__)
 
 
 def generate_buy_charts(results: list, report_dir: Path, timestamp: str) -> list:
-    """Create a price chart plus MicroQuant-style volatility-adjusted value chart."""
-    from src.analysis.valuecharts import (
-        calculate_valuecharts, value_zone_color, ZONE_LABELS
-    )
+    """Create a single-panel, candlestick-free ValueCharts-style chart."""
+    from src.analysis.valuecharts import calculate_valuecharts, value_zone_color, ZONE_LABELS
 
     chart_files = []
-    buy_results = [item for item in results
-                   if item.get("combined_bias") == "bullish" and item.get("chart_data")]
-    for item in buy_results:
+    buys = [r for r in results if r.get("combined_bias") == "bullish" and r.get("chart_data")]
+    edges = [-3.0, -2.0, -1.0, 1.0, 2.0, 3.0]
+    labels = [ZONE_LABELS[0], ZONE_LABELS[1], ZONE_LABELS[2], ZONE_LABELS[3], ZONE_LABELS[4]]
+    for item in buys:
         data = pd.DataFrame(item["chart_data"])
         required = {"Open", "High", "Low", "Close"}
-        if not required.issubset(data.columns) or len(data) < 10:
+        if not required.issubset(data.columns):
             continue
-        for column in required:
-            data[column] = pd.to_numeric(data[column], errors="coerce")
+        for col in required:
+            data[col] = pd.to_numeric(data[col], errors="coerce")
         data = data.dropna(subset=list(required)).tail(120).reset_index(drop=True)
         if len(data) < 10:
             continue
-
         values = calculate_valuecharts(data)
-        valid = values.dropna(subset=["VC_Close", "VC_Open", "VC_High", "VC_Low"])
+        valid = values.dropna(subset=["VC_Close", "VC_High", "VC_Low"]).copy()
         if valid.empty:
             continue
 
-        x = list(range(len(data)))
-        fig, (price_ax, value_ax, profile_ax) = plt.subplots(
-            1, 3, figsize=(17, 7),
-            gridspec_kw={"width_ratios": [2.3, 2.3, 0.8]},
-        )
-        fig.subplots_adjust(wspace=0.28)
-
-        # Conventional OHLC candlesticks above the value oscillator.
-        for i, row in data.iterrows():
-            rising = row["Close"] >= row["Open"]
-            color = "#2ca25f" if rising else "#d9534f"
-            price_ax.vlines(i, row["Low"], row["High"], color=color, linewidth=0.8)
-            bottom = min(row["Open"], row["Close"])
-            height = max(abs(row["Close"] - row["Open"]), max(row["Close"] * 0.0005, 0.001))
-            price_ax.add_patch(Rectangle(
-                (i - 0.3, bottom), 0.6, height,
-                facecolor=color, edgecolor=color, alpha=0.8, linewidth=0.6
-            ))
-        price_ax.set_title(f'{item.get("ticker", "Stock")} | Price')
-        price_ax.set_ylabel("Price")
-        price_ax.grid(True, alpha=0.18)
-
-        # Five valuation states using the three colour families in the public guide.
-        zone_edges = [-3.0, -2.0, -1.0, 1.0, 2.0, 3.0]
-        zone_labels = [
-            ZONE_LABELS[0], ZONE_LABELS[1], ZONE_LABELS[2],
-            ZONE_LABELS[3], ZONE_LABELS[4],
-        ]
-        zone_colors = [value_zone_color(label) for label in zone_labels]
-        for left, right, color in zip(zone_edges[:-1], zone_edges[1:], zone_colors):
-            value_ax.axhspan(left, right, color=color, alpha=0.16, linewidth=0)
-        value_ax.axhline(0, color="black", linewidth=0.7, alpha=0.6)
-        for i, row in valid.iterrows():
-            color = value_zone_color(row["VC_Zone"])
-            value_ax.vlines(i, row["VC_Low"], row["VC_High"], color=color, linewidth=1.0)
-            value_ax.vlines(i, row["VC_Open"], row["VC_Close"], color=color, linewidth=3.0)
-        value_ax.set_ylim(-3.2, 3.2)
-        value_ax.set_yticks([-2.5, -1.5, 0, 1.5, 2.5])
-        value_ax.set_yticklabels([
-            "Deep\nUndervalued", "Moderate\nUndervalued", "Fair\nValue",
-            "Moderate\nOvervalued", "Deep\nOvervalued"
-        ], fontsize=7)
-        value_ax.set_title("ValueCharts-style | Dynamic Volatility Units")
-        value_ax.set_ylabel("Relative value (DVUs)")
-        value_ax.grid(True, axis="x", alpha=0.15)
-
-        # Price Action Profile: frequency of normalized closes in DVU buckets.
-        profile_values = valid["VC_Close"].clip(-3.0, 3.0)
-        bins = np.linspace(-3.0, 3.0, 25)
-        counts, edges = np.histogram(profile_values, bins=bins)
-        centers = (edges[:-1] + edges[1:]) / 2
-        profile_colors = [
-            value_zone_color(
-                ZONE_LABELS[0] if v <= -2 else
-                ZONE_LABELS[1] if v <= -1 else
-                ZONE_LABELS[2] if v < 1 else
-                ZONE_LABELS[3] if v < 2 else ZONE_LABELS[4]
-            ) for v in centers
-        ]
-        profile_ax.barh(centers, counts, height=(edges[1] - edges[0]) * 0.9,
-                        color=profile_colors, alpha=0.8)
-        profile_ax.set_ylim(-3.2, 3.2)
-        profile_ax.set_title("Price\nAction\nProfile", fontsize=9)
-        profile_ax.set_xlabel("Bars")
-        profile_ax.grid(True, axis="x", alpha=0.15)
+        x = np.arange(len(valid))
+        close = valid["VC_Close"].to_numpy(dtype=float)
+        high = valid["VC_High"].to_numpy(dtype=float)
+        low = valid["VC_Low"].to_numpy(dtype=float)
+        fig, ax = plt.subplots(figsize=(14, 7.5))
+        fig.patch.set_facecolor("white")
+        ax.set_facecolor("white")
+        for lo, hi, label in zip(edges[:-1], edges[1:], labels):
+            ax.axhspan(lo, hi, color=value_zone_color(label), alpha=0.13, linewidth=0, zorder=0)
+        for level in (-2, -1, 0, 1, 2):
+            ax.axhline(level, color="#697586", linewidth=0.8, linestyle="--" if level else "-", zorder=1)
+        ax.fill_between(x, low, high, color="#4776b4", alpha=0.10, linewidth=0, zorder=2)
+        ax.plot(x, close, color="#1769aa", linewidth=2.25, label="Value (Close, DVU)", zorder=4)
 
         latest = valid.iloc[-1]
-        current_zone = latest["VC_Zone"]
-        current_value = latest["VC_Close"]
-        value_ax.text(
-            0.02, 0.02,
-            f"Latest: {current_zone} ({current_value:+.2f} DVU)\n"
-            "Bands: ±1 / ±2 DVU display thresholds",
-            transform=value_ax.transAxes, fontsize=7, va="bottom",
-            bbox={"boxstyle": "round", "alpha": 0.12}
-        )
-        probability = item.get("historical_probability")
+        current = float(latest["VC_Close"])
+        zone = latest["VC_Zone"]
+        zone_color = value_zone_color(zone)
+        ax.scatter([x[-1]], [current], s=55, color=zone_color, edgecolor="white", linewidth=1.2, zorder=5)
+        ax.annotate(f"{current:+.2f} DVU", (x[-1], current), xytext=(9, 0),
+                    textcoords="offset points", va="center", fontsize=9, weight="bold", color="#172b4d")
+        ax.set_ylim(-3.25, 3.25)
+        ax.set_yticks([-2.5, -1.5, 0, 1.5, 2.5])
+        ax.set_yticklabels(["Significantly\nUndervalued", "Moderately\nUndervalued", "Fair Value",
+                            "Moderately\nOvervalued", "Significantly\nOvervalued"], fontsize=8)
+        ax.yaxis.tick_right()
+        ax.yaxis.set_label_position("right")
+        ax.set_ylabel("Relative value (dynamic volatility units)", fontsize=9)
+        if "Date" in valid.columns:
+            dates = pd.to_datetime(valid["Date"], errors="coerce")
+            ticks = np.unique(np.linspace(0, len(valid)-1, min(7, len(valid))).astype(int))
+            ax.set_xticks(ticks)
+            ax.set_xticklabels([dates.iloc[i].strftime("%d %b %y") if pd.notna(dates.iloc[i])
+                                else str(valid.iloc[i]["Date"])[:10] for i in ticks], fontsize=8)
+        ax.set_xlim(-1, len(valid)+5)
+        ax.set_xlabel("Trading sessions", fontsize=9)
+        ax.set_title(f'{item.get("ticker", "Stock")} | Value Chart', loc="left",
+                     fontsize=15, weight="bold", color="#172b4d", pad=20)
+        ax.text(0.01, 1.015, "Volatility-normalized close • 5-session floating axis • 5-session volatility",
+                transform=ax.transAxes, fontsize=8, color="#667085", va="bottom")
+        ax.text(0.99, 1.015, f"{zone} | {current:+.2f} DVU", transform=ax.transAxes,
+                fontsize=9, weight="bold", color=zone_color, ha="right", va="bottom")
+        ax.grid(axis="x", color="#e6eaf0", linewidth=0.65)
+        ax.tick_params(axis="both", colors="#475467", length=0, pad=8)
+        for spine in ("top", "left", "bottom"):
+            ax.spines[spine].set_visible(False)
+        ax.spines["right"].set_color("#d0d5dd")
+        ax.legend(loc="upper left", frameon=False, fontsize=8)
+        prob = item.get("historical_probability")
         samples = item.get("historical_samples", 0)
-        prob_text = (f"Historical next-session hit rate: {probability}% (n={samples})"
-                     if probability is not None else
-                     f"Historical hit rate unavailable (n={samples}; minimum sample not met)")
+        prob_text = (f"Historical next-session hit rate: {prob}% (n={samples})" if prob is not None
+                     else f"Historical hit rate unavailable (n={samples}; minimum sample not met)")
         signals = ", ".join(item.get("signals", [])[:5])
-        price_ax.text(
-            0.01, 0.02, f"{prob_text}\nSignals: {signals}",
-            transform=price_ax.transAxes, fontsize=7, va="bottom",
-            bbox={"boxstyle": "round", "alpha": 0.12}
-        )
-        fig.suptitle(
-            f'{item.get("ticker", "Stock")} | Confirmed BUY | '
-            "Volatility-Adjusted Value Chart",
-            fontsize=12
-        )
-        safe_ticker = str(item.get("ticker", "stock")).replace("/", "_").replace(".", "_")
-        path = report_dir / f"{safe_ticker}_{timestamp}_valuecharts.png"
-        fig.savefig(path, dpi=140, bbox_inches="tight")
+        fig.text(0.07, 0.025, f"{prob_text} | Signals: {signals}", fontsize=8, color="#475467")
+        fig.text(0.93, 0.025, "Display thresholds: ±1 / ±2 DVU", fontsize=7,
+                 color="#667085", ha="right")
+        fig.subplots_adjust(left=0.08, right=0.86, top=0.88, bottom=0.13)
+        ticker = str(item.get("ticker", "stock")).replace("/", "_").replace(".", "_")
+        path = report_dir / f"{ticker}_{timestamp}_valuecharts.png"
+        fig.savefig(path, dpi=160, facecolor="white")
         plt.close(fig)
         chart_files.append(path)
     return chart_files
@@ -224,7 +186,7 @@ def generate_report(results: list, title: str):
             report_lines.append(row)
             
     chart_files = generate_buy_charts(results, report_dir, timestamp)
-    report_lines.append(f"\nBUY CHARTS: {len(chart_files)} generated (price + volatility-adjusted ValueCharts-style valuation chart per confirmed BUY).")
+    report_lines.append(f"\nBUY CHARTS: {len(chart_files)} generated (single-panel, candlestick-free ValueCharts-style chart per confirmed BUY).")
     for chart_path in chart_files:
         report_lines.append(f"  • {chart_path}")
 
@@ -334,7 +296,9 @@ def main():
         title += " (TEST)"
         
     if not tickers:
-        logger.error("Universe is empty for %s; aborting instead of reporting a successful empty scan.", title)
+        logger.error("Universe is empty for %s; writing a diagnostic report before aborting.", title)
+        # Preserve an auditable PDF/TXT/JSON artifact even when data retrieval fails.
+        generate_report([], title + " - NO DATA")
         raise SystemExit(1)
 
     logger.info(f"Scanning {len(tickers)} stocks...")
