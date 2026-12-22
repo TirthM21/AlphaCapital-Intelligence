@@ -198,12 +198,7 @@ def walk_forward_model_backtest(panel, n_splits=5, threshold=0.55, cost_bps=20):
     y_true=out["y"].to_numpy(); prob=out["probability"].to_numpy()
     take=prob>=threshold
     selected=out.loc[take].copy()
-    daily=(selected.groupby("date")["net_return"].mean()
-           .reindex(sorted(out["date"].unique()),fill_value=0.0))
-    daily_values=daily.to_numpy(dtype=float)
-    wealth=np.cumprod(1.0+daily_values)
-    peak=np.maximum.accumulate(wealth)
-    sd=float(np.std(daily_values,ddof=1)) if len(daily_values)>1 else 0.0
+    cohorts=selected.groupby("date")["net_return"].mean() if len(selected) else pd.Series(dtype=float)
     precision=float(selected["y"].mean()) if len(selected) else float("nan")
     recall=float(((prob>=threshold)&(y_true==1)).sum()/max(1,(y_true==1).sum()))
     return {
@@ -216,7 +211,9 @@ def walk_forward_model_backtest(panel, n_splits=5, threshold=0.55, cost_bps=20):
         "log_loss":float(log_loss(y_true,np.clip(prob,1e-6,1-1e-6),labels=[0,1])),
         "roc_auc":float(roc_auc_score(y_true,prob)) if len(np.unique(y_true))==2 else float("nan"),
         "mean_net_trade_return":float(selected["net_return"].mean()) if len(selected) else float("nan"),
-        "daily_portfolio_sharpe":float(daily_values.mean()/sd*np.sqrt(252)) if sd>0 else float("nan"),
-        "max_drawdown":float(np.min(wealth/np.maximum(peak,1e-12)-1.0)),
-        "daily_returns":daily,
+        "median_net_trade_return":float(selected["net_return"].median()) if len(selected) else float("nan"),
+        "trade_win_rate":float((selected["net_return"]>0).mean()) if len(selected) else float("nan"),
+        "mean_signal_date_cohort_return":float(cohorts.mean()) if len(cohorts) else float("nan"),
+        "signal_date_cohorts":int(len(cohorts)),
+        "portfolio_sharpe_and_drawdown":"not_reported_overlapping_events_require_position_level_simulation",
     }
