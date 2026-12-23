@@ -332,8 +332,8 @@
     "in_earnings_season": true
   },
   "ATULAUTO.NS": {
-    "last_updated": "2026-08-14T12:56:02.841092",
-    "in_earnings_season": true
+    "last_updated": "2026-12-23T18:36:48.900144",
+    "in_earnings_season": false
   },
   "AUBANK.NS": {
     "last_updated": "2026-11-13T19:07:53.182548",
@@ -4032,8 +4032,8 @@
     "in_earnings_season": true
   },
   "IGARASHI.NS": {
-    "last_updated": "2026-08-14T13:08:09.890977",
-    "in_earnings_season": true
+    "last_updated": "2026-12-23T18:49:00.104215",
+    "in_earnings_season": false
   },
   "INDOBORAX.NS": {
     "last_updated": "2026-10-30T17:54:48.092139",
@@ -5364,8 +5364,8 @@
     "in_earnings_season": true
   },
   "RUSTOMJEE.NS": {
-    "last_updated": "2026-08-04T14:26:13.411518",
-    "in_earnings_season": true
+    "last_updated": "2026-12-23T19:03:38.141050",
+    "in_earnings_season": false
   },
   "SUNDRMFAST.NS": {
     "last_updated": "2026-11-13T19:41:12.540549",
@@ -6805,6 +6805,22 @@
   },
   "IBULLSLTD.NS": {
     "last_updated": "2026-12-17T17:48:22.787614",
+    "in_earnings_season": false
+  },
+  "BOSCHLTD.NS": {
+    "last_updated": "2026-12-23T18:39:17.138115",
+    "in_earnings_season": false
+  },
+  "GAUDIUMIVF.NS": {
+    "last_updated": "2026-12-23T18:45:28.957982",
+    "in_earnings_season": false
+  },
+  "NDLVENTURE.NS": {
+    "last_updated": "2026-12-23T18:57:46.116636",
+    "in_earnings_season": false
+  },
+  "SYSTMTXC.NS": {
+    "last_updated": "2026-12-23T19:08:54.213690",
     "in_earnings_season": false
   }
 }
