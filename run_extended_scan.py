@@ -145,7 +145,7 @@ def generate_report(results: list, title: str):
     for res in results:
         for sig in res.get('signals', []):
             summary_signal = re.sub(
-                r"^(Lorentzian KNN ((?:Bullish|Bearish)); score [^)]+)$",
+                r"^(Lorentzian KNN \\((?:Bullish|Bearish)); score [^)]+\\)$",
                 r"\1)",
                 str(sig),
             )
