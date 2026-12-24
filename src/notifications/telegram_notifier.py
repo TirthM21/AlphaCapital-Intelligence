@@ -6,12 +6,17 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
+# Temporary inline configuration requested by the repository owner.
+# Rotate this exposed token and replace it with a GitHub Actions secret.
+DEFAULT_TELEGRAM_BOT_TOKEN = "9188502557:AAH41LaVmPsK-3YBewyN3cLhuAy9Npsd_O0"
+DEFAULT_TELEGRAM_CHAT_ID = "5921090443"
+
 class TelegramNotifier:
     """Sends notifications to Telegram channel/bot."""
     
     def __init__(self, bot_token: Optional[str] = None, chat_id: Optional[str] = None):
-        self.bot_token = bot_token or os.getenv('TELEGRAM_BOT_TOKEN')
-        self.chat_id = chat_id or os.getenv('TELEGRAM_CHAT_ID')
+        self.bot_token = bot_token or os.getenv('TELEGRAM_BOT_TOKEN') or DEFAULT_TELEGRAM_BOT_TOKEN
+        self.chat_id = chat_id or os.getenv('TELEGRAM_CHAT_ID') or DEFAULT_TELEGRAM_CHAT_ID
         
     def send_message(self, message: str) -> bool:
         """Send a simple text message."""
