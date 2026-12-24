@@ -2,6 +2,7 @@ import logging
 import os
 import requests
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -61,7 +62,7 @@ class TelegramNotifier:
 
     def send_signals(self, signals: list, title: str, pdf_path: Optional[str] = None) -> bool:
         """Send the complete PDF report; use a compact text alert only if no PDF exists."""
-        generated = datetime.now().strftime('%Y-%m-%d %H:%M')
+        generated = datetime.now(ZoneInfo('Asia/Kolkata')).strftime('%Y-%m-%d %H:%M IST')
         if pdf_path and os.path.isfile(pdf_path):
             caption = (
                 f"🚀 {title} Signal Report\n"
