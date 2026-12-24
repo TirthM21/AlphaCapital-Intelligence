@@ -7,10 +7,10 @@ on:
     inputs:
       index:
         description: 'Index to scan (e.g. NIFTY 50, NIFTY 500)'
-        default: 'NIFTY 50'
+        default: 'ALL NSE EQUITIES'
       scan_type:
-        description: 'Scan type (full, fno, nifty, midcap, smallcap, nasdaq)'
-        default: 'nifty'
+        description: 'Universe to scan (full, fno, nifty, midcap, smallcap, nasdaq)'
+        default: 'full'
 
 jobs:
   scan:
@@ -36,7 +36,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           if [ "${{ github.event_name }}" == "schedule" ]; then
-            python run_extended_scan.py --nifty
+            python run_extended_scan.py --full
           else
             python run_extended_scan.py --${{ github.event.inputs.scan_type }}
           fi
