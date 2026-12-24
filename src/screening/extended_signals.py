@@ -33,7 +33,7 @@ from .indicators import (
     calculate_keltner_channels
 )
 
-from .quant_research import lorentzian_knn_score, latest_factor_snapshot
+from .quant_research import lorentzian_knn_score, latest_factor_snapshot, _ohlcv
 
 logger = logging.getLogger(__name__)
 
@@ -179,9 +179,13 @@ def detect_divergence(prices: pd.Series, indicator: pd.Series, window: int = 40)
     return "none"
 
 def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
-    """Generate a comprehensive set of signals for a stock."""
+    """Generate signals only from complete, internally valid OHLCV bars."""
+    try:
+        df = _ohlcv(df)
+    except (ValueError, TypeError, KeyError) as exc:
+        return {"ticker": ticker, "error": f"Invalid OHLCV data: {exc}"}
     if len(df) < 200:
-        return {'ticker': ticker, 'error': 'Insufficient data'}
+        return {'ticker': ticker, 'error': 'Insufficient complete OHLCV data'}
     
     signals = []
     
