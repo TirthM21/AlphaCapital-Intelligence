@@ -68,15 +68,15 @@ class TelegramNotifier:
         generated = datetime.now().strftime('%Y-%m-%d %H:%M')
         if pdf_path and os.path.isfile(pdf_path):
             caption = (
-                f"🚀 {title} Signal Report\\n"
-                f"Generated: {generated}\\n"
-                f"Signal-bearing stocks: {len(signals)}\\n"
+                f"🚀 {title} Signal Report\n"
+                f"Generated: {generated}\n"
+                f"Signal-bearing stocks: {len(signals)}\n"
                 "Full universe results, diagnostics and available charts are attached."
             )
             return self.send_document(pdf_path, caption)
 
         logger.warning("PDF report unavailable; sending compact text fallback.")
-        msg = f"🚀 *{title} Signal Alert*\\nGenerated: {generated}\\n\\n"
+        msg = f"🚀 *{title} Signal Alert*\nGenerated: {generated}\n\n"
         
         # Sort by score if present
         if 'score' in signals[0]:
@@ -109,7 +109,10 @@ class TelegramNotifier:
                         f"(heuristic strength {sig.get('forecast_strength', 0)}/100)\n"
                     )
                 msg += f"  Signals: {', '.join(sig['signals'][:4])}\n"
-                if 'rsi' in sig: msg += f"  RSI: {sig['rsi']:.1f}\n"
+                if sig.get('target') is not None and sig.get('stop') is not None:
+                    msg += f"  Target: {sig['target']:.2f} | Stop: {sig['stop']:.2f} (volatility-scaled scenario)\n"
+                if 'rsi' in sig and sig['rsi'] is not None:
+                    msg += f"  RSI: {sig['rsi']:.1f}\n"
 
             msg += "\n"
             
