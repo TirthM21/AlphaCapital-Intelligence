@@ -51,8 +51,12 @@ class YahooFinanceFetcher:
         Keeping that row poisons rolling indicators and can emit signals with
         no valid spot price. Apply the same validation to fresh and cached data.
         """
-        if not isinstance(data, pd.DataFrame) or data.empty:
-            return pd.DataFrame()
+        # This cache helper is also used for fundamentals dictionaries.
+        # Only tabular price frames should enter OHLCV validation.
+        if not isinstance(data, pd.DataFrame):
+            return data
+        if data.empty:
+            return data.copy()
 
         frame = data.copy()
         required = {"Open", "High", "Low", "Close", "Volume"}
