@@ -61,10 +61,6 @@ class TelegramNotifier:
 
     def send_signals(self, signals: list, title: str, pdf_path: Optional[str] = None) -> bool:
         """Send the complete PDF report; use a compact text alert only if no PDF exists."""
-        if not signals:
-            logger.info("No signal-bearing stocks; no Telegram alert sent.")
-            return False
-
         generated = datetime.now().strftime('%Y-%m-%d %H:%M')
         if pdf_path and os.path.isfile(pdf_path):
             caption = (
@@ -74,6 +70,10 @@ class TelegramNotifier:
                 "Full universe results, diagnostics and available charts are attached."
             )
             return self.send_document(pdf_path, caption)
+
+        if not signals:
+            logger.info("No signal-bearing stocks and no PDF available; no Telegram alert sent.")
+            return False
 
         logger.warning("PDF report unavailable; sending compact text fallback.")
         msg = f"🚀 *{title} Signal Alert*\nGenerated: {generated}\n\n"
