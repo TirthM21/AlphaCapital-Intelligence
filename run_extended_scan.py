@@ -173,8 +173,24 @@ def generate_report(results: list, title: str):
     # stock rather than silently truncating the detailed section at 100.
     limit = len(signalled)
     
-    report_lines.append(f"\nDETAILED SIGNALS (Top {limit}):")
-    for res in sorted([r for r in results if r.get("signals")], key=lambda x: (x.get("quant_rank_score") is not None, x.get("quant_rank_score") or -1), reverse=True)[:limit]:
+    report_lines.append(f"\nDETAILED UNIVERSE RESULTS (all {len(results)} scanned stocks):")
+    ordered_results = sorted(
+        results,
+        key=lambda x: (
+            bool(x.get("signals")),
+            x.get("quant_rank_score") is not None,
+            x.get("quant_rank_score") or -1,
+        ),
+        reverse=True,
+    )
+    for res in ordered_results[:limit]:
+        if not res.get("signals"):
+            raw_price = pd.to_numeric(pd.Series([res.get("price")]), errors="coerce").iloc[0]
+            price_text = f"{raw_price:.2f}" if pd.notna(raw_price) and np.isfinite(raw_price) and raw_price > 0 else "N/A"
+            status_text = f" | ERROR: {res.get('error')}" if res.get("error") else " | NO SIGNALS"
+            report_lines.append(f"{res.get('ticker', 'UNKNOWN'):<12} | {price_text:<10}{status_text}")
+            continue
+
         if res.get('signals'):
             raw_price = pd.to_numeric(pd.Series([res.get('price')]), errors="coerce").iloc[0]
             price_text = f"{raw_price:<10.2f}" if pd.notna(raw_price) and np.isfinite(raw_price) and raw_price > 0 else f"{'N/A':<10}"
