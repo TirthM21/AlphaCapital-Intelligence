@@ -9,6 +9,7 @@ import os
 import sys
 import argparse
 import textwrap
+import re
 from datetime import datetime
 from pathlib import Path
 import numpy as np
@@ -139,11 +140,29 @@ def generate_report(results: list, title: str):
         report_lines.append("No signals found.")
     # Continue to persist an empty-but-valid report and JSON file.
 
-    # Count signals
+    # Aggregate score-bearing KNN signals by direction rather than score.
     all_signals = {}
     for res in results:
         for sig in res.get('signals', []):
-            all_signals[sig] = all_signals.get(sig, 0) + 1
+            summary_signal = re.sub(
+                r"^(Lorentzian KNN ((?:Bullish|Bearish)); score [^)]+)$",
+                r"\1)",
+                str(sig),
+            )
+            all_signals[summary_signal] = all_signals.get(summary_signal, 0) + 1
+
+    signalled = [r for r in results if r.get("signals")]
+    invalid_price_tickers = []
+    for item in signalled:
+        value = pd.to_numeric(pd.Series([item.get("price")]), errors="coerce").iloc[0]
+        if pd.isna(value) or not np.isfinite(value) or value <= 0:
+            invalid_price_tickers.append(item.get("ticker", "UNKNOWN"))
+    report_lines.append(
+        f"DATA QUALITY: {len(signalled) - len(invalid_price_tickers)}/{len(signalled)} "
+        "signal-bearing stocks have a valid positive last price."
+    )
+    if invalid_price_tickers:
+        report_lines.append("DATA QUALITY WARNING: invalid prices for " + ", ".join(invalid_price_tickers))
             
     report_lines.append("\nSIGNAL SUMMARY:")
     for sig, count in sorted(all_signals.items(), key=lambda x: x[1], reverse=True):
@@ -157,7 +176,10 @@ def generate_report(results: list, title: str):
     report_lines.append(f"\nDETAILED SIGNALS (Top {limit}):")
     for res in sorted([r for r in results if r.get("signals")], key=lambda x: (x.get("quant_rank_score") is not None, x.get("quant_rank_score") or -1), reverse=True)[:limit]:
         if res.get('signals'):
-            price = res.get('price', 0)
+            raw_price = pd.to_numeric(pd.Series([res.get('price')]), errors="coerce").iloc[0]
+            price_text = f"{raw_price:<10.2f}" if pd.notna(raw_price) and np.isfinite(raw_price) and raw_price > 0 else f"{'N/A':<10}"
+            raw_rsi = pd.to_numeric(pd.Series([res.get('rsi')]), errors="coerce").iloc[0]
+            rsi_text = f"{raw_rsi:<6.1f}" if pd.notna(raw_rsi) and np.isfinite(raw_rsi) else "N/A   "
             technical_bias = res.get('directional_bias', 'neutral').upper()
             forecast_bias = res.get('forecast_bias', 'neutral').upper()
             combined_bias = res.get('combined_bias', 'neutral').upper()
@@ -177,7 +199,7 @@ def generate_report(results: list, title: str):
             rank_score = res.get("quant_rank_score")
             rank_text = f" | QUANT FACTOR RANK: {rank_score:.1f}/100" if rank_score is not None else ""
             row = (
-                f"{res['ticker']:<12} | {price:<10.2f} | {res.get('rsi', 0):<6.1f}{rank_text}"
+                f"{res['ticker']:<12} | {price_text} | {rsi_text}{rank_text}"
                 f" | FINAL: {combined_bias} ({bias_status})"
                 f" | TECH: {technical_bias} | RULE-BASED VIEW: {forecast_bias}"
                 f" ({forecast_strength}/100){probability_text}{levels} | {sigs_str}"
@@ -308,7 +330,8 @@ def main():
     results = []
     cache = MarketDataCache()
     fetcher = YahooFinanceFetcher()
-    strategy_cache_key = f"pipe_{args.pipe}_quant_v5" if args.pipe else "extended_quant_v5"
+    # v6 invalidates signal caches generated before complete-bar validation.
+    strategy_cache_key = f"pipe_{args.pipe}_quant_v6" if args.pipe else "extended_quant_v6"
     
     # --- OPTIMIZED BATCH PROCESSING ---
     from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -354,10 +377,17 @@ def main():
                 if df is None or df.empty:
                     return None
                     
-                # Standardize columns if MultiIndex (though batch_download should have handled it)
-                if isinstance(df.columns, pd.MultiIndex):
-                    df.columns = df.columns.get_level_values(0)
-                
+                # Cached files may pre-date OHLCV validation. Clean every
+                # frame before indicators, factors, forecasts or charts run.
+                df = fetcher._normalize_price_frame(df)
+                if df.empty or len(df) < 200:
+                    logger.warning(
+                        "Skipping %s: only %s complete, valid OHLCV bars remain after cleaning.",
+                        ticker, len(df)
+                    )
+                    return None
+                cache.save_price_data(ticker, df)
+
                 if args.pipe:
                     res = run_piped_scan(ticker, df, args.pipe)
                 else:
@@ -378,7 +408,13 @@ def main():
                     cache.save_signal_result(ticker, res, strategy=strategy_cache_key)
                     return res
 
-                empty_res = {"ticker": ticker, "signals": [], "date": df.index[-1], "quant_factors": latest_factor_snapshot(df)}
+                empty_res = {
+                    "ticker": ticker,
+                    "signals": [],
+                    "date": df.index[-1],
+                    "price": float(df["Close"].iloc[-1]),
+                    "quant_factors": latest_factor_snapshot(df),
+                }
                 cache.save_signal_result(ticker, empty_res, strategy=strategy_cache_key)
                 return empty_res
             except Exception as e:
