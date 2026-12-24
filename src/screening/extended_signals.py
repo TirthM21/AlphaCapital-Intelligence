@@ -117,6 +117,42 @@ def _is_valid_number(value: float) -> bool:
     return value is not None and not pd.isna(value) and np.isfinite(value)
 
 
+def _candidate_triple_barrier_levels(
+    close: pd.Series,
+    bias: str,
+    horizon: int = 5,
+    volatility_window: int = 20,
+    barrier_multiple: float = 1.5,
+) -> Dict:
+    """Create research-style volatility-scaled scenario levels, not calibrated forecasts."""
+    if bias not in ("bullish", "bearish") or len(close) < volatility_window + 1:
+        return {}
+
+    prices = pd.to_numeric(close, errors="coerce").replace([np.inf, -np.inf], np.nan)
+    returns = np.log(prices).diff().dropna().tail(volatility_window)
+    sigma = returns.std(ddof=1)
+    entry = prices.iloc[-1]
+    if not _is_valid_number(sigma) or sigma <= 0 or not _is_valid_number(entry) or entry <= 0:
+        return {}
+
+    log_barrier = barrier_multiple * float(sigma) * np.sqrt(horizon)
+    upper = float(entry * np.exp(log_barrier))
+    lower = float(entry * np.exp(-log_barrier))
+    if bias == "bullish":
+        target, stop = upper, lower
+    else:
+        target, stop = lower, upper
+
+    return {
+        "target": round(target, 2),
+        "stop": round(stop, 2),
+        "risk_level_method": "triple_barrier_volatility_scaled",
+        "risk_level_horizon_sessions": horizon,
+        "risk_level_volatility_window": volatility_window,
+        "risk_level_barrier_multiple": barrier_multiple,
+    }
+
+
 def _append_signal(signals: List[str], signal: str) -> None:
     if signal and signal not in signals:
         signals.append(signal)
@@ -386,6 +422,11 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
         "probability_method": "not_strategy_validated",
     }
     quant_factors = latest_factor_snapshot(df)
+    # Publish scenario levels only when technical direction and forecast agree.
+    # These are volatility-scaled research barriers, not calibrated price forecasts.
+    risk_levels = {}
+    if combined_summary.get("combined_bias") in ("bullish", "bearish") and combined_summary.get("bias_status") == "aligned":
+        risk_levels = _candidate_triple_barrier_levels(close, combined_summary["combined_bias"])
 
     return {
         'ticker': ticker,
@@ -405,5 +446,6 @@ def score_extended_signals(ticker: str, df: pd.DataFrame) -> Dict:
         'next_day_forecast': prediction_text,
         **historical_probability,
         'levels': sr,
-        'fib_levels': fib
+        'fib_levels': fib,
+        **risk_levels
     }
