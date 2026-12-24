@@ -390,11 +390,24 @@ def main():
                     cache.save_price_data(ticker, df)
             all_data.update(chunk_data)
             
+        # Preserve tickers for which the data provider returned no row at all.
+        missing_price_tickers = sorted(set(remaining_tickers) - set(all_data))
+        for ticker in missing_price_tickers:
+            results.append({
+                "ticker": ticker,
+                "signals": [],
+                "error": "No market data returned by the price provider.",
+            })
+
         # 3. Parallel Analysis
         def analyze_ticker(ticker, df):
             try:
                 if df is None or df.empty:
-                    return None
+                    return {
+                        "ticker": ticker,
+                        "signals": [],
+                        "error": "No market data returned by the price provider.",
+                    }
                     
                 # Cached files may pre-date OHLCV validation. Clean every
                 # frame before indicators, factors, forecasts or charts run.
@@ -404,7 +417,11 @@ def main():
                         "Skipping %s: only %s complete, valid OHLCV bars remain after cleaning.",
                         ticker, len(df)
                     )
-                    return None
+                    return {
+                        "ticker": ticker,
+                        "signals": [],
+                        "error": f"Insufficient valid OHLCV bars after cleaning: {len(df)}; at least 200 required.",
+                    }
                 cache.save_price_data(ticker, df)
 
                 if args.pipe:
