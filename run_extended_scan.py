@@ -168,10 +168,9 @@ def generate_report(results: list, title: str):
     for sig, count in sorted(all_signals.items(), key=lambda x: x[1], reverse=True):
         report_lines.append(f"  • {sig}: {count} stocks")
     
-    limit = 20 if "short" in str(results) or any(isinstance(r, dict) and r.get('short') for r in results) else 100
-    # Actually, better to pass args down, but results don't have args. 
-    # I'll just look at a global or assume if title contains "TEST" or if we want it short.
-    # Let's just use a fixed limit if the user wants it short.
+    # The PDF is the full-universe deliverable: include every signal-bearing
+    # stock rather than silently truncating the detailed section at 100.
+    limit = len(signalled)
     
     report_lines.append(f"\nDETAILED SIGNALS (Top {limit}):")
     for res in sorted([r for r in results if r.get("signals")], key=lambda x: (x.get("quant_rank_score") is not None, x.get("quant_rank_score") or -1), reverse=True)[:limit]:
@@ -260,6 +259,7 @@ def generate_report(results: list, title: str):
 
     logger.info(f"PDF report saved to {pdf_filename}")
     logger.info(f"Full data saved to {json_filename}")
+    return str(pdf_filename)
 
 def main():
     parser = argparse.ArgumentParser(description='Extended NSE Market Scanner')
@@ -435,7 +435,7 @@ def main():
                     results.append(res)
     # --- END OPTIMIZED BATCH PROCESSING ---
             
-    generate_report(results, title)
+    pdf_path = generate_report(results, title)
     
     if args.backtest and results:
         print("\n" + "="*80)
@@ -446,7 +446,11 @@ def main():
     # Optional Telegram Notification
     telegram = TelegramNotifier()
     if results:
-        telegram.send_signals([r for r in results if r.get("signals")], title)
+        telegram.send_signals(
+            [r for r in results if r.get("signals")],
+            title,
+            pdf_path=pdf_path,
+        )
 
 if __name__ == '__main__':
     main()
