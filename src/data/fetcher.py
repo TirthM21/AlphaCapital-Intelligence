@@ -505,11 +505,19 @@ class YahooFinanceFetcher:
                     len(missing_tickers),
                 )
 
+            cleaned_results = {}
+            for ticker, frame in results.items():
+                clean_frame = self._normalize_price_frame(frame)
+                if not clean_frame.empty:
+                    cleaned_results[ticker] = clean_frame
+                else:
+                    logger.warning("%s: no complete valid OHLCV bars after cleaning.", ticker)
+
             logger.info(
-                f"Batch download complete. Successfully retrieved {len(results)}/{len(tickers)} tickers "
-                f"({len(tickers) - len(missing_tickers)} from cache)."
+                f"Batch download complete. Successfully retrieved {len(cleaned_results)}/{len(tickers)} "
+                f"tickers with complete OHLCV bars ({len(tickers) - len(missing_tickers)} initially from cache)."
             )
-            return results
+            return cleaned_results
             
         except Exception as e:
             logger.error(f"Error during batch download: {e}")
