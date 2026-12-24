@@ -471,14 +471,13 @@ def main():
         print("="*80)
         print(format_performance_summary([r for r in results if r.get("signals")]))
 
-    # Optional Telegram Notification
+    # Send the PDF even when the scan produces zero signals.
     telegram = TelegramNotifier()
-    if results:
-        telegram.send_signals(
-            [r for r in results if r.get("signals")],
-            title,
-            pdf_path=pdf_path,
-        )
+    telegram.send_signals(
+        [r for r in results if r.get("signals")],
+        title,
+        pdf_path=pdf_path,
+    )
 
 if __name__ == '__main__':
     main()
