@@ -169,9 +169,9 @@ def generate_report(results: list, title: str):
     for sig, count in sorted(all_signals.items(), key=lambda x: x[1], reverse=True):
         report_lines.append(f"  • {sig}: {count} stocks")
     
-    # The PDF is the full-universe deliverable: include every signal-bearing
-    # stock rather than silently truncating the detailed section at 100.
-    limit = len(signalled)
+    # The PDF is the full-universe deliverable: include every scanned stock,
+    # including names with no signal or a data-quality error.
+    limit = len(results)
     
     report_lines.append(f"\nDETAILED UNIVERSE RESULTS (all {len(results)} scanned stocks):")
     ordered_results = sorted(
