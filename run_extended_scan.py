@@ -336,9 +336,10 @@ def main():
         title += " (TEST)"
         
     if not tickers:
-        logger.error("Universe is empty for %s; writing a diagnostic report before aborting.", title)
-        # Preserve an auditable PDF/TXT/JSON artifact even when data retrieval fails.
-        generate_report([], title + " - NO DATA")
+        logger.error("Universe is empty for %s; writing and sending a diagnostic report before aborting.", title)
+        # Preserve and deliver an auditable diagnostic PDF even when universe retrieval fails.
+        pdf_path = generate_report([], title + " - NO DATA")
+        TelegramNotifier().send_signals([], title + " - NO DATA", pdf_path=pdf_path)
         raise SystemExit(1)
 
     logger.info(f"Scanning {len(tickers)} stocks...")
