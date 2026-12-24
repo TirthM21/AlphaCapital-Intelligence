@@ -54,3 +54,31 @@ def test_quant_research_ohlcv_uses_only_complete_positive_volume_bars():
     cleaned = _ohlcv(frame)
 
     assert list(cleaned.index) == [frame.index[2]]
+
+
+
+def test_extended_signal_engine_ignores_incomplete_final_bar():
+    from src.screening.extended_signals import score_extended_signals
+
+    rng = np.random.default_rng(2026)
+    n = 260
+    close = 500.0 * np.exp(np.cumsum(rng.normal(0.0003, 0.012, n)))
+    open_ = close * (1 + rng.normal(0, 0.002, n))
+    frame = pd.DataFrame(
+        {
+            "Open": open_,
+            "High": np.maximum(open_, close) * 1.01,
+            "Low": np.minimum(open_, close) * 0.99,
+            "Close": close,
+            "Volume": rng.integers(100_000, 500_000, n),
+        },
+        index=pd.bdate_range("2025-12-01", periods=n),
+    )
+    frame.iloc[-1, frame.columns.get_loc("Close")] = np.nan
+
+    result = score_extended_signals("TEST.NS", frame)
+
+    assert "error" not in result
+    assert np.isfinite(result["price"]) and result["price"] > 0
+    assert np.isfinite(result["levels"]["sma_50"])
+    assert np.isfinite(result["levels"]["sma_200"])
