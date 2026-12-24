@@ -45,12 +45,48 @@ class YahooFinanceFetcher:
 
     @staticmethod
     def _normalize_price_frame(data: Any) -> Any:
-        """Normalize cached OHLCV frames to a tz-naive DatetimeIndex."""
-        if isinstance(data, pd.DataFrame) and isinstance(data.index, pd.DatetimeIndex):
-            if data.index.tz is not None:
-                data = data.copy()
-                data.index = data.index.tz_localize(None)
-        return data
+        """Normalize OHLCV data and remove incomplete/invalid market bars.
+
+        Yahoo batch downloads can include a trailing, partially populated row.
+        Keeping that row poisons rolling indicators and can emit signals with
+        no valid spot price. Apply the same validation to fresh and cached data.
+        """
+        if not isinstance(data, pd.DataFrame) or data.empty:
+            return pd.DataFrame()
+
+        frame = data.copy()
+        required = {"Open", "High", "Low", "Close", "Volume"}
+        if isinstance(frame.columns, pd.MultiIndex):
+            for level in range(frame.columns.nlevels):
+                labels = {str(value).strip().title() for value in frame.columns.get_level_values(level)}
+                if required.issubset(labels):
+                    frame.columns = frame.columns.get_level_values(level)
+                    break
+
+        frame.columns = [str(column).strip().title() for column in frame.columns]
+        required_columns = ["Open", "High", "Low", "Close", "Volume"]
+        if not set(required_columns).issubset(frame.columns):
+            logger.warning("Rejecting price frame with missing OHLCV columns: %s", list(frame.columns))
+            return pd.DataFrame()
+
+        if isinstance(frame.index, pd.DatetimeIndex) and frame.index.tz is not None:
+            frame.index = frame.index.tz_localize(None)
+
+        for column in required_columns:
+            frame[column] = pd.to_numeric(frame[column], errors="coerce")
+        frame = frame.replace([float("inf"), float("-inf")], float("nan"))
+        frame = frame.dropna(subset=required_columns)
+        frame = frame[
+            (frame["Open"] > 0) & (frame["High"] > 0) &
+            (frame["Low"] > 0) & (frame["Close"] > 0) &
+            (frame["Volume"] > 0) &
+            (frame["High"] >= frame[["Open", "Close", "Low"]].max(axis=1)) &
+            (frame["Low"] <= frame[["Open", "Close", "High"]].min(axis=1))
+        ]
+        if isinstance(frame.index, pd.DatetimeIndex):
+            frame = frame.sort_index()
+            frame = frame.loc[~frame.index.duplicated(keep="last")]
+        return frame
 
     def __init__(
         self,
