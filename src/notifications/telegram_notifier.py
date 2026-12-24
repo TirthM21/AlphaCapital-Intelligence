@@ -6,17 +6,14 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-# Temporary inline configuration requested by the repository owner.
-# Rotate this exposed token and replace it with a GitHub Actions secret.
-DEFAULT_TELEGRAM_BOT_TOKEN = "9188502557:AAH41LaVmPsK-3YBewyN3cLhuAy9Npsd_O0"
-DEFAULT_TELEGRAM_CHAT_ID = "5921090443"
-
 class TelegramNotifier:
     """Sends notifications to Telegram channel/bot."""
     
     def __init__(self, bot_token: Optional[str] = None, chat_id: Optional[str] = None):
-        self.bot_token = bot_token or os.getenv('TELEGRAM_BOT_TOKEN') or DEFAULT_TELEGRAM_BOT_TOKEN
-        self.chat_id = chat_id or os.getenv('TELEGRAM_CHAT_ID') or DEFAULT_TELEGRAM_CHAT_ID
+        # Credentials must be supplied through environment variables or explicit
+        # constructor arguments. Never commit bot tokens to source control.
+        self.bot_token = bot_token or os.getenv('TELEGRAM_BOT_TOKEN')
+        self.chat_id = chat_id or os.getenv('TELEGRAM_CHAT_ID')
         
     def send_message(self, message: str) -> bool:
         """Send a simple text message."""
@@ -40,13 +37,46 @@ class TelegramNotifier:
             logger.error(f"Error sending Telegram notification: {e}")
             return False
 
-    def send_signals(self, signals: list, title: str):
-        """Format and send a list of signals with Buy/Stop/Target details if available."""
+    def send_document(self, file_path: str, caption: str) -> bool:
+        """Send a generated report as a Telegram document."""
+        if not self.bot_token or not self.chat_id:
+            logger.warning("Telegram credentials not configured. Skipping document notification.")
+            return False
+
+        url = f"https://api.telegram.org/bot{self.bot_token}/sendDocument"
+        try:
+            with open(file_path, "rb") as report_file:
+                response = requests.post(
+                    url,
+                    data={"chat_id": self.chat_id, "caption": caption},
+                    files={"document": (os.path.basename(file_path), report_file, "application/pdf")},
+                    timeout=120,
+                )
+            response.raise_for_status()
+            logger.info("Telegram PDF report sent successfully: %s", os.path.basename(file_path))
+            return True
+        except Exception as exc:
+            logger.error("Error sending Telegram PDF report: %s", exc)
+            return False
+
+    def send_signals(self, signals: list, title: str, pdf_path: Optional[str] = None) -> bool:
+        """Send the complete PDF report; use a compact text alert only if no PDF exists."""
         if not signals:
-            return
-            
-        msg = f"🚀 *{title} Signal Alert*\n"
-        msg += f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}\n\n"
+            logger.info("No signal-bearing stocks; no Telegram alert sent.")
+            return False
+
+        generated = datetime.now().strftime('%Y-%m-%d %H:%M')
+        if pdf_path and os.path.isfile(pdf_path):
+            caption = (
+                f"🚀 {title} Signal Report\\n"
+                f"Generated: {generated}\\n"
+                f"Signal-bearing stocks: {len(signals)}\\n"
+                "Full universe results, diagnostics and available charts are attached."
+            )
+            return self.send_document(pdf_path, caption)
+
+        logger.warning("PDF report unavailable; sending compact text fallback.")
+        msg = f"🚀 *{title} Signal Alert*\\nGenerated: {generated}\\n\\n"
         
         # Sort by score if present
         if 'score' in signals[0]:
@@ -86,4 +116,4 @@ class TelegramNotifier:
         if len(signals) > 15:
             msg += f"\n... and {len(signals) - 15} more stocks found."
             
-        self.send_message(msg)
+        return self.send_message(msg)
