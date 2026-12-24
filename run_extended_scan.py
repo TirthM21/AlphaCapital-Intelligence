@@ -135,6 +135,7 @@ def generate_report(results: list, title: str):
     report_lines.append("="*80)
     report_lines.append("TESTING STATUS: Automated regression tests are run in GitHub Actions on each push; latest run status is available in the repository Actions tab. Live-market validation remains pending.")
     report_lines.append("VALIDATION: No strategy win-rate or calibrated forecast probability is claimed. Validate the complete strategy out-of-sample before treating signals as trades.")
+    report_lines.append("RISK LEVELS: For aligned bullish/bearish signals only, target and stop are 5-session volatility-scaled triple-barrier scenarios (1.5 x 20-session daily log-return volatility x sqrt(5)); they are not calibrated forecasts or trade instructions.")
     
     if not any(r.get("signals") for r in results):
         report_lines.append("No signals found.")
@@ -192,7 +193,7 @@ def generate_report(results: list, title: str):
             # only levels actually calculated by a strategy.
             levels = ""
             if res.get('stop') is not None and res.get('target') is not None:
-                levels = f" | S: {res['stop']:<8.2f} T: {res['target']:<8.2f}"
+                levels = f" | S: {res['stop']:<8.2f} T: {res['target']:<8.2f} ({res.get('risk_level_method', 'scenario')})"
 
             sigs_str = ", ".join(res['signals'][:3])
             rank_score = res.get("quant_rank_score")
