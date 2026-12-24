@@ -7,12 +7,21 @@ import pandas as pd
 FACTOR_COLUMNS = ("mom_21","mom_63","mom_126","reversal_5","trend_tstat","realized_vol_21","downside_vol_21","amihud_21")
 
 def _ohlcv(df):
+    """Return chronologically ordered, complete and internally valid OHLCV bars."""
     cols=["Open","High","Low","Close","Volume"]
     if not set(cols).issubset(df.columns):
         raise ValueError("OHLCV columns are required")
     x=df[cols].apply(pd.to_numeric,errors="coerce").replace([np.inf,-np.inf],np.nan)
-    x=x.dropna(subset=["High","Low","Close"])
-    return x[(x.Close>0)&(x.High>=x.Low)]
+    x=x.dropna(subset=cols)
+    x=x[
+        (x.Open>0)&(x.High>0)&(x.Low>0)&(x.Close>0)&(x.Volume>0)&
+        (x.High>=x[["Open","Close","Low"]].max(axis=1))&
+        (x.Low<=x[["Open","Close","High"]].min(axis=1))
+    ]
+    if isinstance(x.index,pd.DatetimeIndex):
+        x=x.sort_index()
+        x=x.loc[~x.index.duplicated(keep="last")]
+    return x
 
 def factor_features(df):
     """Causal daily features inspired by momentum, reversal, trend and liquidity factors."""
