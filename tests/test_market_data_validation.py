@@ -3,6 +3,7 @@ import pandas as pd
 
 from src.data.fetcher import YahooFinanceFetcher
 from src.screening.quant_research import _ohlcv
+from src.screening.extended_signals import _candidate_triple_barrier_levels
 
 
 def sample_frame():
@@ -82,3 +83,20 @@ def test_extended_signal_engine_ignores_incomplete_final_bar():
     assert np.isfinite(result["price"]) and result["price"] > 0
     assert np.isfinite(result["levels"]["sma_50"])
     assert np.isfinite(result["levels"]["sma_200"])
+
+
+
+def test_volatility_scaled_levels_are_directional_and_require_confirmation():
+    close = pd.Series(
+        100.0 * np.exp(np.cumsum(np.linspace(-0.003, 0.004, 60))),
+        index=pd.bdate_range("2026-01-01", periods=60),
+    )
+
+    bullish = _candidate_triple_barrier_levels(close, "bullish")
+    bearish = _candidate_triple_barrier_levels(close, "bearish")
+
+    assert bullish["target"] > close.iloc[-1] > bullish["stop"]
+    assert bearish["stop"] > close.iloc[-1] > bearish["target"]
+    assert bullish["risk_level_horizon_sessions"] == 5
+    assert bullish["risk_level_method"] == "triple_barrier_volatility_scaled"
+    assert _candidate_triple_barrier_levels(close, "neutral") == {}
