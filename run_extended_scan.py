@@ -11,6 +11,7 @@ import argparse
 import textwrap
 import re
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -119,19 +120,20 @@ def generate_aligned_bullish_charts(results: list, report_dir: Path, timestamp: 
 
 def generate_report(results: list, title: str):
     """Generate and display a report of the signals found."""
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
     results = assign_cross_sectional_ranks(results)
     # Ensure reports directory exists
     report_dir = Path("./data/reports")
     report_dir.mkdir(parents=True, exist_ok=True)
     
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    timestamp = now.strftime("%Y%m%d_%H%M%S")
     filename = report_dir / f"scan_{title.replace(' ', '_')}_{timestamp}.txt"
     json_filename = report_dir / f"scan_{title.replace(' ', '_')}_{timestamp}.json"
     
     report_lines = []
     report_lines.append("\n" + "="*80)
     report_lines.append(f"EXTENDED SCAN REPORT: {title}")
-    report_lines.append(f"Generated at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    report_lines.append(f"Generated at: {now.strftime('%Y-%m-%d %H:%M:%S')}")
     report_lines.append("="*80)
     report_lines.append("TESTING STATUS: Automated regression tests are run in GitHub Actions on each push; latest run status is available in the repository Actions tab. Live-market validation remains pending.")
     report_lines.append("VALIDATION: No strategy win-rate or calibrated forecast probability is claimed. Validate the complete strategy out-of-sample before treating signals as trades.")
@@ -246,7 +248,7 @@ def generate_report(results: list, title: str):
         page = plt.figure(figsize=(8.27, 11.69))
         page.text(0.07, 0.96, f"ALPHA CAPITAL INTELLIGENCE\\n{title}", 
                   fontsize=17, weight="bold", va="top")
-        page.text(0.07, 0.91, f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+        page.text(0.07, 0.91, f"Generated: {now.strftime('%Y-%m-%d %H:%M:%S')}",
                   fontsize=9, va="top")
         page.text(0.07, 0.875, f"Stocks with signals: {sum(bool(r.get('signals')) for r in results)} | aligned bullish charts: {len(chart_files)}",
                   fontsize=10, va="top")
