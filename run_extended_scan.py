@@ -39,7 +39,11 @@ def generate_aligned_bullish_charts(results: list, report_dir: Path, timestamp: 
     from src.analysis.valuecharts import calculate_valuecharts, value_zone_color, ZONE_LABELS
 
     chart_files = []
-    buys = [r for r in results if r.get("combined_bias") == "bullish" and r.get("chart_data")]
+    buys = sorted(
+        [r for r in results if r.get("combined_bias") == "bullish" and r.get("chart_data")],
+        key=lambda r: r.get("quant_rank_score") if r.get("quant_rank_score") is not None else -1,
+        reverse=True,
+    )[:20]  # Keep the PDF within practical document-delivery limits.
     edges = [-3.0, -2.0, -1.0, 1.0, 2.0, 3.0]
     labels = [ZONE_LABELS[0], ZONE_LABELS[1], ZONE_LABELS[2], ZONE_LABELS[3], ZONE_LABELS[4]]
     for item in buys:
@@ -225,7 +229,7 @@ def generate_report(results: list, title: str):
             report_lines.append(row)
             
     chart_files = generate_aligned_bullish_charts(results, report_dir, timestamp)
-    report_lines.append(f"\nALIGNED BULLISH CHARTS: {len(chart_files)} generated (single-panel, candlestick-free ValueCharts-style chart per aligned bullish screen).")
+    report_lines.append(f"\nALIGNED BULLISH CHARTS: {len(chart_files)} generated (up to 20 highest-ranked aligned bullish examples; all scanned tickers remain in the detailed universe table).")
     for chart_path in chart_files:
         report_lines.append(f"  • {chart_path}")
 
