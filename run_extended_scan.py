@@ -447,9 +447,20 @@ def main():
             }
             
             for future in as_completed(future_to_ticker):
-                res = future.result()
+                ticker = future_to_ticker[future]
+                try:
+                    res = future.result()
+                except Exception as exc:
+                    logger.error("Analysis future failed for %s: %s", ticker, exc)
+                    res = None
                 if res:
                     results.append(res)
+                else:
+                    results.append({
+                        "ticker": ticker,
+                        "signals": [],
+                        "error": "Analysis failed; inspect scan logs.",
+                    })
     # --- END OPTIMIZED BATCH PROCESSING ---
             
     pdf_path = generate_report(results, title)
