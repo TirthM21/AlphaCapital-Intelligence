@@ -395,91 +395,92 @@ def main():
             if not df.empty:
                 cache.save_price_data(ticker, df)
         all_data.update(chunk_data)
-        # Preserve tickers for which the data provider returned no row at all.
-        missing_price_tickers = sorted(set(remaining_tickers) - set(all_data))
-        for ticker in missing_price_tickers:
-            results.append({
-                "ticker": ticker,
-                "signals": [],
-                "error": "No market data returned by the price provider.",
-            })
+    # Preserve tickers for which the data provider returned no row at all.
+    missing_price_tickers = sorted(set(remaining_tickers) - set(all_data))
+    for ticker in missing_price_tickers:
+        results.append({
+            "ticker": ticker,
+            "signals": [],
+            "error": "No market data returned by the price provider.",
+        })
 
-        # 3. Parallel Analysis
-        def analyze_ticker(ticker, df):
-            try:
-                if df is None or df.empty:
-                    return {
-                        "ticker": ticker,
-                        "signals": [],
-                        "error": "No market data returned by the price provider.",
-                    }
-                    
-                # Cached files may pre-date OHLCV validation. Clean every
-                # frame before indicators, factors, forecasts or charts run.
-                df = fetcher._normalize_price_frame(df)
-                if df.empty or len(df) < 200:
-                    logger.warning(
-                        "Skipping %s: only %s complete, valid OHLCV bars remain after cleaning.",
-                        ticker, len(df)
-                    )
-                    return {
-                        "ticker": ticker,
-                        "signals": [],
-                        "error": f"Insufficient valid OHLCV bars after cleaning: {len(df)}; at least 200 required.",
-                    }
-                cache.save_price_data(ticker, df)
-
-                if args.pipe:
-                    res = run_piped_scan(ticker, df, args.pipe)
-                else:
-                    res = score_extended_signals(ticker, df)
-                res.setdefault("quant_factors", latest_factor_snapshot(df))
-                # Store the actual last bar for every successfully analysed ticker.
-                res["date"] = df.index[-1]
-                res.setdefault("price", round(float(df["Close"].iloc[-1]), 2))
+    # 3. Parallel Analysis
+    def analyze_ticker(ticker, df):
+        try:
+            if df is None or df.empty:
+                return {
+                    "ticker": ticker,
+                    "signals": [],
+                    "error": "No market data returned by the price provider.",
+                }
                 
-                if res.get('signals'):
-                    if res.get("combined_bias") == "bullish":
-                        chart_frame = df.tail(120).copy()
-                        chart_frame.index = chart_frame.index.map(str)
-                        res["chart_data"] = chart_frame.reset_index(names="Date").to_dict(orient="records")
-                    if args.backtest and len(df) > 60:
-                        hist_res = score_extended_signals(ticker, df.iloc[:-30])
-                        if hist_res.get('signals'):
-                            perf = calculate_returns(df, len(df)-31, [1, 5, 10, 22, 30])
-                            res.update(perf)
-                    cache.save_signal_result(ticker, res, strategy=strategy_cache_key)
-                    return res
+            # Cached files may pre-date OHLCV validation. Clean every
+            # frame before indicators, factors, forecasts or charts run.
+            df = fetcher._normalize_price_frame(df)
+            if df.empty or len(df) < 200:
+                logger.warning(
+                    "Skipping %s: only %s complete, valid OHLCV bars remain after cleaning.",
+                    ticker, len(df)
+                )
+                return {
+                    "ticker": ticker,
+                    "signals": [],
+                    "error": f"Insufficient valid OHLCV bars after cleaning: {len(df)}; at least 200 required.",
+                }
+            cache.save_price_data(ticker, df)
 
+            if args.pipe:
+                res = run_piped_scan(ticker, df, args.pipe)
+            else:
+                res = score_extended_signals(ticker, df)
+            res.setdefault("quant_factors", latest_factor_snapshot(df))
+            # Store the actual last bar for every successfully analysed ticker.
+            res["date"] = df.index[-1]
+            res.setdefault("price", round(float(df["Close"].iloc[-1]), 2))
+            
+            if res.get('signals'):
+                if res.get("combined_bias") == "bullish":
+                    chart_frame = df.tail(120).copy()
+                    chart_frame.index = chart_frame.index.map(str)
+                    res["chart_data"] = chart_frame.reset_index(names="Date").to_dict(orient="records")
+                if args.backtest and len(df) > 60:
+                    hist_res = score_extended_signals(ticker, df.iloc[:-30])
+                    if hist_res.get('signals'):
+                        perf = calculate_returns(df, len(df)-31, [1, 5, 10, 22, 30])
+                        res.update(perf)
                 cache.save_signal_result(ticker, res, strategy=strategy_cache_key)
                 return res
-            except Exception as e:
-                logger.error(f"Error analyzing {ticker}: {e}")
-                return None
 
-        max_workers = min(32, (os.cpu_count() or 8) * 2)
-        logger.info(f"Analyzing {len(all_data)} stocks with {max_workers} workers...")
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            future_to_ticker = {
-                executor.submit(analyze_ticker, t, d): t 
-                for t, d in all_data.items()
-            }
-            
-            for future in as_completed(future_to_ticker):
-                ticker = future_to_ticker[future]
-                try:
-                    res = future.result()
-                except Exception as exc:
-                    logger.error("Analysis future failed for %s: %s", ticker, exc)
-                    res = None
-                if res:
-                    results.append(res)
-                else:
-                    results.append({
-                        "ticker": ticker,
-                        "signals": [],
-                        "error": "Analysis failed; inspect scan logs.",
-                    })
+            cache.save_signal_result(ticker, res, strategy=strategy_cache_key)
+            return res
+        except Exception as e:
+            logger.error(f"Error analyzing {ticker}: {e}")
+            return None
+
+    max_workers = min(32, (os.cpu_count() or 8) * 2)
+    logger.info(f"Analyzing {len(all_data)} stocks with {max_workers} workers...")
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        future_to_ticker = {
+            executor.submit(analyze_ticker, t, d): t 
+            for t, d in all_data.items()
+        }
+        
+        for future in as_completed(future_to_ticker):
+            ticker = future_to_ticker[future]
+            try:
+                res = future.result()
+            except Exception as exc:
+                logger.error("Analysis future failed for %s: %s", ticker, exc)
+                res = None
+            if res:
+                results.append(res)
+            else:
+                results.append({
+                    "ticker": ticker,
+                    "signals": [],
+                    "error": "Analysis failed; inspect scan logs.",
+                })
+
     # --- END OPTIMIZED BATCH PROCESSING ---
             
     pdf_path = generate_report(results, title)
