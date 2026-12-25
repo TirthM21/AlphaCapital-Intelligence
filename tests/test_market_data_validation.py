@@ -114,7 +114,6 @@ def test_batch_download_force_refresh_bypasses_valid_cache(monkeypatch, tmp_path
     def fake_download(tickers, **kwargs):
         calls.append(list(tickers))
         frame = downloaded.copy()
-        frame.columns = pd.MultiIndex.from_product([frame.columns, ["TEST.NS"]])
         return frame
 
     monkeypatch.setattr("src.data.fetcher.yf.download", fake_download)
