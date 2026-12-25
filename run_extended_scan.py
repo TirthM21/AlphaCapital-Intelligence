@@ -147,6 +147,20 @@ def generate_report(results: list, title: str):
     report_lines.append("TESTING STATUS: Automated regression tests are run in GitHub Actions on each push; latest run status is available in the repository Actions tab. Live-market validation remains pending.")
     report_lines.append("VALIDATION: No strategy win-rate or calibrated forecast probability is claimed. Validate the complete strategy out-of-sample before treating signals as trades.")
     report_lines.append("RISK LEVELS: For aligned bullish/bearish signals only, target and stop are 5-session volatility-scaled triple-barrier scenarios (1.5 x 20-session daily log-return volatility x sqrt(5)); they are not calibrated forecasts or trade instructions.")
+    dated_results = []
+    for item in results:
+        raw_date = pd.to_datetime(item.get("date"), errors="coerce")
+        if pd.notna(raw_date):
+            dated_results.append(raw_date.normalize())
+    if dated_results:
+        latest_session = max(dated_results)
+        older_count = sum(value < latest_session for value in dated_results)
+        report_lines.append(f"DATA FRESHNESS: latest observed provider session = {latest_session.date()}; {older_count} tickers have older last-bar dates.")
+    else:
+        report_lines.append("DATA FRESHNESS: unavailable; no ticker supplied a valid market-data date.")
+    error_count = sum(bool(item.get("error")) for item in results)
+    no_signal_count = sum(not item.get("signals") and not item.get("error") for item in results)
+    report_lines.append(f"UNIVERSE STATUS: {len(results)} results; {error_count} errors/data failures; {no_signal_count} successfully analysed with no signals.")
     
     if not any(r.get("signals") for r in results):
         report_lines.append("No signals found.")
