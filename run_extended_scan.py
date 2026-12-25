@@ -418,9 +418,11 @@ def main():
                 else:
                     res = score_extended_signals(ticker, df)
                 res.setdefault("quant_factors", latest_factor_snapshot(df))
+                # Store the actual last bar for every successfully analysed ticker.
+                res["date"] = df.index[-1]
+                res.setdefault("price", round(float(df["Close"].iloc[-1]), 2))
                 
                 if res.get('signals'):
-                    res['date'] = df.index[-1]
                     if res.get("combined_bias") == "bullish":
                         chart_frame = df.tail(120).copy()
                         chart_frame.index = chart_frame.index.map(str)
@@ -433,15 +435,8 @@ def main():
                     cache.save_signal_result(ticker, res, strategy=strategy_cache_key)
                     return res
 
-                empty_res = {
-                    "ticker": ticker,
-                    "signals": [],
-                    "date": df.index[-1],
-                    "price": float(df["Close"].iloc[-1]),
-                    "quant_factors": latest_factor_snapshot(df),
-                }
-                cache.save_signal_result(ticker, empty_res, strategy=strategy_cache_key)
-                return empty_res
+                cache.save_signal_result(ticker, res, strategy=strategy_cache_key)
+                return res
             except Exception as e:
                 logger.error(f"Error analyzing {ticker}: {e}")
                 return None
