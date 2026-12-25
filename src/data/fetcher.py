@@ -436,6 +436,7 @@ class YahooFinanceFetcher:
         group_by: str = 'ticker',
         threads: bool = True,
         cached_only: bool = False,
+        force_refresh: bool = False,
     ) -> Dict[str, pd.DataFrame]:
         """Download price history for multiple tickers in one call.
 
@@ -445,6 +446,8 @@ class YahooFinanceFetcher:
             interval: Data interval (1d)
             group_by: How to group results ('ticker' or 'column')
             threads: Whether to use threads for downloading
+            cached_only: Use local cache only
+            force_refresh: Bypass cached histories and request fresh provider data
 
         Returns:
             Dict mapping ticker to its price DataFrame
@@ -457,12 +460,12 @@ class YahooFinanceFetcher:
 
             for ticker in tickers:
                 cache_path = self._get_cache_path(ticker, f'prices_{period}_{interval}')
-                if self._is_cache_valid(cache_path) or (cached_only and cache_path.exists()):
+                if not force_refresh and (self._is_cache_valid(cache_path) or (cached_only and cache_path.exists())):
                     cached_data = self._load_from_cache(cache_path)
                     if isinstance(cached_data, pd.DataFrame) and not cached_data.empty:
                         results[ticker] = cached_data
                         continue
-                if cached_only:
+                if cached_only and not force_refresh:
                     fallback = self._load_best_cached_price_history(ticker, interval=interval)
                     if isinstance(fallback, pd.DataFrame) and not fallback.empty:
                         results[ticker] = fallback
