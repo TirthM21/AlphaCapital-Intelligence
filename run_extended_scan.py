@@ -354,47 +354,26 @@ def main():
     results = []
     cache = MarketDataCache()
     fetcher = YahooFinanceFetcher()
-    # v6 invalidates signal caches generated before complete-bar validation.
-    strategy_cache_key = f"pipe_{args.pipe}_quant_v6" if args.pipe else "extended_quant_v6"
+    # v7 forces fresh provider downloads; same-day cache timestamps can hide stale bars.
+    strategy_cache_key = f"pipe_{args.pipe}_quant_v7" if args.pipe else "extended_quant_v7"
     
     # --- OPTIMIZED BATCH PROCESSING ---
     from concurrent.futures import ThreadPoolExecutor, as_completed
     
-    # 1. Check for cached results first to avoid unnecessary downloads
-    remaining_tickers = []
-    for ticker in tickers:
-        res = cache.get_signal_result(ticker, strategy=strategy_cache_key)
-        if res is not None:
-            results.append(res)
-        else:
-            remaining_tickers.append(ticker)
-            
-    if not remaining_tickers:
-        logger.info("All stocks retrieved from cache.")
-    else:
-        logger.info(f"Processing {len(remaining_tickers)} stocks (using batch download and threads)...")
-        
-        # 2. Reuse same-day cached prices before hitting the network.
-        chunk_size = 500
-        all_data = {}
-        uncached_tickers = []
-        for ticker in remaining_tickers:
-            cached_df = cache.get_price_data(ticker)
-            if cached_df is not None and not cached_df.empty:
-                all_data[ticker] = cached_df
-            else:
-                uncached_tickers.append(ticker)
-
-        logger.info(f"Loaded {len(all_data)} cached price histories; downloading {len(uncached_tickers)}")
-        for i in range(0, len(uncached_tickers), chunk_size):
-            chunk = uncached_tickers[i:i+chunk_size]
-            logger.info(f"Downloading chunk {i//chunk_size + 1}/{(len(uncached_tickers)-1)//chunk_size + 1}...")
-            chunk_data = fetcher.batch_download(chunk, period="1y")
-            for ticker, df in chunk_data.items():
-                if not df.empty:
-                    cache.save_price_data(ticker, df)
-            all_data.update(chunk_data)
-            
+    # Always refresh provider data for every ticker; same-day cache timestamps
+    # do not prove that cached OHLCV ends on the latest exchange session.
+    remaining_tickers = list(tickers)
+    logger.info("Refreshing provider data for all %s tickers; cached data is bypassed.", len(remaining_tickers))
+    chunk_size = 500
+    all_data = {}
+    for i in range(0, len(remaining_tickers), chunk_size):
+        chunk = remaining_tickers[i:i+chunk_size]
+        logger.info("Downloading fresh chunk %s/%s...", i//chunk_size + 1, (len(remaining_tickers)-1)//chunk_size + 1)
+        chunk_data = fetcher.batch_download(chunk, period="2y", force_refresh=True)
+        for ticker, df in chunk_data.items():
+            if not df.empty:
+                cache.save_price_data(ticker, df)
+        all_data.update(chunk_data)
         # Preserve tickers for which the data provider returned no row at all.
         missing_price_tickers = sorted(set(remaining_tickers) - set(all_data))
         for ticker in missing_price_tickers:
