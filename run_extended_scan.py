@@ -88,7 +88,9 @@ def generate_aligned_bullish_charts(results: list, report_dir: Path, timestamp: 
             y_min, y_max = float(finite_bounds.min()), float(finite_bounds.max())
             padding = max((y_max - y_min) * 0.08, 0.5)
             ax.set_ylim(min(-3.25, y_min - padding), max(3.25, y_max + padding))
-        ax.set_yticks([-2, -1, 0, 1, 2])
+        tick_start = int(np.floor(ax.get_ylim()[0] / 2.0) * 2)
+        tick_end = int(np.ceil(ax.get_ylim()[1] / 2.0) * 2)
+        ax.set_yticks(np.arange(tick_start, tick_end + 1, 2))
         ax.set_yticklabels(["Significantly\nUndervalued", "Moderately\nUndervalued", "Fair Value",
                             "Moderately\nOvervalued", "Significantly\nOvervalued"], fontsize=8)
         ax.yaxis.tick_right()
