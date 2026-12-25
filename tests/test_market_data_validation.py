@@ -100,3 +100,26 @@ def test_volatility_scaled_levels_are_directional_and_require_confirmation():
     assert bullish["risk_level_horizon_sessions"] == 5
     assert bullish["risk_level_method"] == "triple_barrier_volatility_scaled"
     assert _candidate_triple_barrier_levels(close, "neutral") == {}
+
+
+def test_batch_download_force_refresh_bypasses_valid_cache(monkeypatch, tmp_path):
+    fetcher = YahooFinanceFetcher(cache_dir=str(tmp_path))
+    cached = sample_frame().iloc[:3].copy()
+    cache_path = fetcher._get_cache_path("TEST.NS", "prices_2y_1d")
+    fetcher._save_to_cache(cached, cache_path)
+    monkeypatch.setattr(fetcher, "_is_cache_valid", lambda path: True)
+    downloaded = sample_frame().iloc[:3].copy()
+    calls = []
+
+    def fake_download(tickers, **kwargs):
+        calls.append(list(tickers))
+        frame = downloaded.copy()
+        frame.columns = pd.MultiIndex.from_product([frame.columns, ["TEST.NS"]])
+        return frame
+
+    monkeypatch.setattr("src.data.fetcher.yf.download", fake_download)
+    result = fetcher.batch_download(["TEST.NS"], period="2y", force_refresh=True)
+
+    assert calls == [["TEST.NS"]]
+    assert "TEST.NS" in result
+    assert len(result["TEST.NS"]) == 3
