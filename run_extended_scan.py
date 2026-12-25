@@ -82,8 +82,13 @@ def generate_aligned_bullish_charts(results: list, report_dir: Path, timestamp: 
         ax.scatter([x[-1]], [current], s=55, color=zone_color, edgecolor="white", linewidth=1.2, zorder=5)
         ax.annotate(f"{current:+.2f} DVU", (x[-1], current), xytext=(9, 0),
                     textcoords="offset points", va="center", fontsize=9, weight="bold", color="#172b4d")
-        ax.set_ylim(-3.25, 3.25)
-        ax.set_yticks([-2.5, -1.5, 0, 1.5, 2.5])
+        # Expand the vertical range to show genuine extreme DVU observations.
+        finite_bounds = np.concatenate([low[np.isfinite(low)], high[np.isfinite(high)], close[np.isfinite(close)]])
+        if finite_bounds.size:
+            y_min, y_max = float(finite_bounds.min()), float(finite_bounds.max())
+            padding = max((y_max - y_min) * 0.08, 0.5)
+            ax.set_ylim(min(-3.25, y_min - padding), max(3.25, y_max + padding))
+        ax.set_yticks([-2, -1, 0, 1, 2])
         ax.set_yticklabels(["Significantly\nUndervalued", "Moderately\nUndervalued", "Fair Value",
                             "Moderately\nOvervalued", "Significantly\nOvervalued"], fontsize=8)
         ax.yaxis.tick_right()
