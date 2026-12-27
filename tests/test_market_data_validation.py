@@ -204,3 +204,31 @@ def test_value_chart_renders_dynamic_axis_without_tick_label_mismatch(tmp_path):
 
     assert len(result) == 1
     assert result[0].exists()
+
+
+def test_prediction_metrics_include_calibration_and_brier_skill():
+    from src.screening.quant_research import evaluate_predictions
+
+    y = np.array([0, 1, 0, 1, 0, 1] * 20)
+    p = np.full(len(y), y.mean())
+    metrics = evaluate_predictions(y, p, threshold=0.5)
+
+    assert abs(metrics["brier_skill_score"]) < 1e-10
+    assert metrics["expected_calibration_error"] < 1e-10
+    assert metrics["observations"] == len(y)
+    assert metrics["calibration_bins"]
+
+
+def test_purged_walk_forward_never_trains_on_overlapping_event_labels():
+    from src.screening.quant_research import PurgedWalkForwardSplit
+
+    dates = pd.bdate_range("2025-01-01", periods=200)
+    event_end = dates + pd.offsets.BDay(5)
+    splitter = PurgedWalkForwardSplit(n_splits=5, min_train_fraction=0.5)
+    folds = list(splitter.split(dates, event_end))
+
+    assert folds
+    for train_idx, test_idx in folds:
+        test_start = dates[test_idx].min()
+        assert (event_end[train_idx] < test_start).all()
+        assert (dates[train_idx] < test_start).all()
