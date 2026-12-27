@@ -32,7 +32,11 @@ class TelegramNotifier:
         try:
             response = requests.post(url, json=payload, timeout=10)
             response.raise_for_status()
-            logger.info("Telegram notification sent successfully.")
+            result = response.json()
+            if not result.get("ok"):
+                logger.error("Telegram rejected message: %s", result.get("description", "unknown API error"))
+                return False
+            logger.info("Telegram notification sent successfully (message_id=%s).", result.get("result", {}).get("message_id"))
             return True
         except Exception as e:
             logger.error(f"Error sending Telegram notification: {e}")
@@ -54,7 +58,12 @@ class TelegramNotifier:
                     timeout=120,
                 )
             response.raise_for_status()
-            logger.info("Telegram PDF report sent successfully: %s", os.path.basename(file_path))
+            result = response.json()
+            document = result.get("result", {}).get("document", {})
+            if not result.get("ok") or not document.get("file_id"):
+                logger.error("Telegram did not confirm document upload: %s", result.get("description", "missing document file_id"))
+                return False
+            logger.info("Telegram PDF report sent successfully: %s (file_id confirmed)", os.path.basename(file_path))
             return True
         except Exception as exc:
             logger.error("Error sending Telegram PDF report: %s", exc)
