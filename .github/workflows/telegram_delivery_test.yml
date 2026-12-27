@@ -1,0 +1,77 @@
+name: Telegram Delivery Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/telegram_delivery_test.yml"
+      - "src/notifications/telegram_notifier.py"
+
+permissions:
+  contents: read
+
+jobs:
+  telegram-upload-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Telegram test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests reportlab
+
+      - name: Verify Telegram credentials and upload a test PDF
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python - <<'PY'
+          import os
+          import sys
+          import tempfile
+          import requests
+          from reportlab.pdfgen import canvas
+          from src.notifications.telegram_notifier import TelegramNotifier
+
+          token = os.getenv("TELEGRAM_BOT_TOKEN")
+          chat_id = os.getenv("TELEGRAM_CHAT_ID")
+          if not token or not chat_id:
+              sys.exit("FAIL: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID repository secret is missing.")
+
+          identity = requests.get(
+              f"https://api.telegram.org/bot{token}/getMe", timeout=15
+          )
+          identity.raise_for_status()
+          identity_data = identity.json()
+          if not identity_data.get("ok"):
+              sys.exit("FAIL: Telegram getMe rejected the configured bot token.")
+          print("PASS: Telegram bot authentication succeeded.")
+
+          with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as handle:
+              test_pdf = handle.name
+          page = canvas.Canvas(test_pdf)
+          page.setFont("Helvetica-Bold", 16)
+          page.drawString(60, 780, "Alpha Capital Intelligence")
+          page.setFont("Helvetica", 10)
+          page.drawString(60, 755, "Automated Telegram document-delivery test.")
+          page.drawString(60, 738, "This is a connectivity test, not a market report.")
+          page.save()
+
+          notifier = TelegramNotifier(bot_token=token, chat_id=chat_id)
+          success = notifier.send_signals(
+              [], "Telegram delivery test", pdf_path=test_pdf
+          )
+          os.unlink(test_pdf)
+          if not success:
+              sys.exit("FAIL: Telegram did not confirm the test PDF upload.")
+          print("PASS: Telegram accepted the test PDF and returned a document file_id.")
+          PY
