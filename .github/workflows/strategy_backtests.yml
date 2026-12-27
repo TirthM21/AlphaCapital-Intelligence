@@ -1,0 +1,115 @@
+name: Alpha Capital Intelligence - Strategy Backtests
+
+on:
+  workflow_dispatch:
+    inputs:
+      universe:
+        description: "Stock universe to test"
+        type: choice
+        options:
+          - NIFTY 500
+          - NIFTY 200
+          - NIFTY 100
+          - NIFTY 50
+        default: NIFTY 500
+        required: true
+      minervini_years:
+        description: "Historical portfolio test period (years)"
+        type: choice
+        options: ["3", "5"]
+        default: "5"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: strategy-backtests
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    name: Backtest factors, market scan and Minervini
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Create report directory
+        run: mkdir -p data/reports
+
+      - name: Run all three backtest groups
+        env:
+          BACKTEST_UNIVERSE: ${{ inputs.universe }}
+          MINERVINI_YEARS: ${{ inputs.minervini_years }}
+        shell: bash
+        run: |
+          set +e
+          FAILED=0
+          MINERVINI_DAYS=$((MINERVINI_YEARS * 365))
+
+          {
+            echo "# Alpha Capital Intelligence — Backtest Run"
+            echo
+            echo "- Universe: **$BACKTEST_UNIVERSE**"
+            echo "- Minervini portfolio history: **$MINERVINI_YEARS years**"
+            echo "- Factor selection: top 30 stocks per factor; next 60 trading sessions measured"
+            echo "- Market-scan signals: historical snapshot from 30 trading sessions ago; forward returns measured at 1, 5, 10, 22 and 30 sessions"
+            echo "- Benchmark: Nifty 50 where supported by the underlying backtest"
+            echo
+            echo "> These are historical simulations, not forecasts. The factor and signal scripts use a historical snapshot rather than a fully rolling, point-in-time portfolio simulation. Results may be affected by survivorship, data availability and transaction-cost assumptions."
+          } > data/reports/BACKTEST_README.md
+
+          echo "::group::1/3 — NSE factor strategies"
+          python backtest_factor_ranking.py --index "$BACKTEST_UNIVERSE" --all-factors --top 30 --days 500 --forward 60 --short 2>&1 | tee data/reports/backtest_factors_action.log
+          FACTOR_STATUS=${PIPESTATUS[0]}
+          echo "::endgroup::"
+          if [ "$FACTOR_STATUS" -ne 0 ]; then
+            echo "Factor backtest failed with exit code $FACTOR_STATUS"
+            FAILED=1
+          fi
+
+          echo "::group::2/3 — Market-scan signals"
+          python backtest_extended_signals.py --index "$BACKTEST_UNIVERSE" --days-ago 30 --short 2>&1 | tee data/reports/backtest_market_scan_action.log
+          SCAN_STATUS=${PIPESTATUS[0]}
+          echo "::endgroup::"
+          if [ "$SCAN_STATUS" -ne 0 ]; then
+            echo "Market-scan backtest failed with exit code $SCAN_STATUS"
+            FAILED=1
+          fi
+
+          echo "::group::3/3 — Minervini / Phase 2 portfolio"
+          python run_advanced_backtest.py --index "$BACKTEST_UNIVERSE" --days "$MINERVINI_DAYS" --symbols 0 --short 2>&1 | tee data/reports/backtest_minervini_action.log
+          MINERVINI_STATUS=${PIPESTATUS[0]}
+          echo "::endgroup::"
+          if [ "$MINERVINI_STATUS" -ne 0 ]; then
+            echo "Minervini portfolio backtest failed with exit code $MINERVINI_STATUS"
+            FAILED=1
+          fi
+
+          echo
+          echo "Factor exit code: $FACTOR_STATUS"
+          echo "Market-scan exit code: $SCAN_STATUS"
+          echo "Minervini exit code: $MINERVINI_STATUS"
+          exit "$FAILED"
+
+      - name: Upload backtest reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-capital-strategy-backtests
+          path: data/reports/
+          if-no-files-found: warn
+          retention-days: 30
