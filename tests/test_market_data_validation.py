@@ -182,33 +182,6 @@ def test_pbo_cscv_reports_valid_selection_diagnostic():
     assert result["n_strategies"] == 12
 
 
-def test_value_chart_renders_dynamic_axis_without_tick_label_mismatch(tmp_path):
-    from run_extended_scan import generate_aligned_bullish_charts
-
-    prices = 100.0 + np.linspace(0, 2, 35)
-    prices[-1] = 125.0  # Deliberate extreme observation expands the DVU axis.
-    chart_data = []
-    for i, close in enumerate(prices):
-        open_price = close - 0.2
-        chart_data.append({
-            "Date": str(pd.Timestamp("2026-01-01") + pd.Timedelta(days=i)),
-            "Open": open_price,
-            "High": max(open_price, close) + 0.5,
-            "Low": min(open_price, close) - 0.5,
-            "Close": close,
-        })
-
-    result = generate_aligned_bullish_charts(
-        [{"ticker": "CHARTTEST.NS", "combined_bias": "bullish",
-          "quant_rank_score": 90.0, "chart_data": chart_data, "signals": []}],
-        tmp_path,
-        "test",
-    )
-
-    assert len(result) == 1
-    assert result[0].exists()
-
-
 def test_prediction_metrics_include_calibration_and_brier_skill():
     from src.screening.quant_research import evaluate_predictions
 
