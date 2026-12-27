@@ -135,7 +135,7 @@ def generate_report(results: list, title: str):
             f"Relative score: {number(item.get('quant_rank_score'),1)}/100"
         )
         lines.append("  Why it appeared: " + "; ".join(plain_signal(x) for x in item.get("signals", [])[:5]))
-    lines.extend(["", "FULL STOCK-BY-STOCK COVERAGE"])
+    lines.extend(["", "FULL UNIVERSE COVERAGE | STOCK-BY-STOCK RESULTS"])
     for item in ordered:
         status = ("Data/analysis issue: " + str(item.get("error"))) if item.get("error") else (
             "; ".join(plain_signal(x) for x in item.get("signals", [])[:4]) if item.get("signals") else "No setup matched"
