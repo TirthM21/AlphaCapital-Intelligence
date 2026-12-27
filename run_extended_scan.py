@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 
 def generate_report(results: list, title: str):
-    """Create an institutional-style, auditable PDF plus machine-readable TXT/JSON outputs."""
+    """Create a plain-English investor report plus full TXT/JSON research outputs."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -57,22 +57,13 @@ def generate_report(results: list, title: str):
     signalled = [r for r in results if r.get("signals")]
     errors = [r for r in results if r.get("error")]
     no_signal = [r for r in results if not r.get("signals") and not r.get("error")]
-    invalid_prices, dated = [], []
+    dated = []
     for item in results:
-        price = pd.to_numeric(pd.Series([item.get("price")]), errors="coerce").iloc[0]
-        if item.get("signals") and (pd.isna(price) or not np.isfinite(price) or price <= 0):
-            invalid_prices.append(item.get("ticker", "UNKNOWN"))
         dt = pd.to_datetime(item.get("date"), errors="coerce")
         if pd.notna(dt):
             dated.append(dt.normalize())
     latest_session = max(dated).date().isoformat() if dated else "Unavailable"
     older_count = sum(d.date().isoformat() < latest_session for d in dated) if dated else 0
-
-    signal_counts = {}
-    for item in results:
-        for signal in item.get("signals", []):
-            label = re.sub(r"^(Lorentzian KNN \\((?:Bullish|Bearish)); score [^)]+\\)$", r"\\1)", str(signal))
-            signal_counts[label] = signal_counts.get(label, 0) + 1
 
     def number(value, digits=2):
         try:
@@ -81,139 +72,250 @@ def generate_report(results: list, title: str):
         except (TypeError, ValueError):
             return "N/A"
 
-    def cell(value, style):
-        return Paragraph(escape(str(value if value is not None else "N/A")), style)
+    def bias_label(value):
+        value = str(value or "NEUTRAL").strip().upper()
+        if value in ("BULLISH", "BUY", "LONG", "POSITIVE"):
+            return "Bullish"
+        if value in ("BEARISH", "SELL", "SHORT", "NEGATIVE"):
+            return "Bearish"
+        if value in ("MIXED", "CONFLICTING"):
+            return "Mixed"
+        return "No clear direction"
 
+    def plain_signal(value):
+        raw = str(value)
+        replacements = {
+            "RSI": "relative strength (RSI)",
+            "CCI": "price momentum (CCI)",
+            "MACD": "trend momentum (MACD)",
+            "VCP": "volatility contraction setup",
+            "SEPA": "trend template setup",
+            "Lorentzian KNN": "machine-learning pattern match",
+            "GMM": "market-regime grouping",
+            "Markov": "market-state model",
+            "TTM Squeeze": "volatility compression",
+        }
+        for technical, plain in replacements.items():
+            raw = raw.replace(technical, plain)
+        return raw
+
+    ordered = sorted(results, key=lambda x: (
+        bool(x.get("signals")),
+        x.get("quant_rank_score") is not None,
+        x.get("quant_rank_score") if x.get("quant_rank_score") is not None else -1
+    ), reverse=True)
+
+    # Human-readable text companion: key message first, technical detail later.
     lines = [
-        "ALPHA CAPITAL INTELLIGENCE | MARKET SCAN", f"Universe: {title}",
-        f"Generated: {now.strftime('%d %b %Y, %H:%M:%S IST')}",
-        f"Stocks analysed: {len(results)} | Signals: {len(signalled)} | No signal: {len(no_signal)} | Data errors: {len(errors)}",
-        f"Latest observed provider session: {latest_session} | Older dated observations: {older_count}",
-        "VALIDATION: Forecast strength is heuristic, not a calibrated probability. Strategy hit rate is not validated.",
-        "RISK: Stop/target values, where present, are volatility-scaled scenarios, not calibrated forecasts or trade instructions.",
-        "", "SIGNAL FREQUENCY"
+        "ALPHA CAPITAL INTELLIGENCE",
+        "MARKET SCAN | PLAIN-ENGLISH SUMMARY",
+        f"Market universe: {title}",
+        f"Report generated: {now.strftime('%d %b %Y, %H:%M IST')}",
+        "",
+        "WHAT THIS SCAN FOUND",
+        f"Stocks checked: {len(results)}",
+        f"Stocks matching at least one screening rule: {len(signalled)}",
+        f"Stocks with no matching setup: {len(no_signal)}",
+        f"Stocks with data/analysis issues: {len(errors)}",
+        f"Latest market-data date found: {latest_session}",
+        "",
+        "HOW TO READ THIS",
+        "A match means a stock met one or more rules used by this scanner. It is a research lead, not a buy or sell recommendation.",
+        "Bullish/Bearish describes the direction indicated by the scanner's combined rules; it does not predict what the share price will do.",
+        "The screening score is a relative ranking measure, not a probability or expected return.",
+        "",
+        "STOCKS TO REVIEW",
     ]
-    lines.extend(f"{name}: {count}" for name, count in sorted(signal_counts.items(), key=lambda x: (-x[1], x[0])))
-    ordered = sorted(results, key=lambda x: (bool(x.get("signals")), x.get("quant_rank_score") is not None,
-        x.get("quant_rank_score") if x.get("quant_rank_score") is not None else -1), reverse=True)
-    lines.extend(["", "FULL UNIVERSE"])
     for item in ordered:
-        status = ", ".join(item.get("signals", [])[:4]) if item.get("signals") else (
-            "ERROR: " + str(item.get("error")) if item.get("error") else "NO SIGNAL")
-        lines.append(f"{item.get('ticker','UNKNOWN')} | LTP {number(item.get('price'))} | "
-            f"{str(item.get('combined_bias','NEUTRAL')).upper()} | Rank {number(item.get('quant_rank_score'),1)} | {status}")
-    filename.write_text("\\n".join(lines), encoding="utf-8")
+        if not item.get("signals"):
+            continue
+        lines.append(
+            f"{item.get('ticker','UNKNOWN')} | Price: INR {number(item.get('price'))} | "
+            f"Screening view: {bias_label(item.get('combined_bias'))} | "
+            f"Relative score: {number(item.get('quant_rank_score'),1)}/100"
+        )
+        lines.append("  Why it appeared: " + "; ".join(plain_signal(x) for x in item.get("signals", [])[:5]))
+    lines.extend(["", "FULL STOCK-BY-STOCK COVERAGE"])
+    for item in ordered:
+        status = ("Data/analysis issue: " + str(item.get("error"))) if item.get("error") else (
+            "; ".join(plain_signal(x) for x in item.get("signals", [])[:4]) if item.get("signals") else "No setup matched"
+        )
+        lines.append(
+            f"{item.get('ticker','UNKNOWN')} | INR {number(item.get('price'))} | "
+            f"{bias_label(item.get('combined_bias'))} | {status}"
+        )
+    lines.extend([
+        "", "IMPORTANT LIMITATIONS",
+        "This scan does not establish that a strategy is profitable. A screening match is not a validated forecast.",
+        "Any target, stop or forecast-strength value is model-generated and should not be treated as a guaranteed outcome or trade instruction.",
+        "Check current prices, company news, results, liquidity and your own risk tolerance before making an investment decision.",
+        "For research and monitoring only; not investment advice."
+    ])
+    filename.write_text("\n".join(lines), encoding="utf-8")
     json_filename.write_text(json.dumps(results, indent=2, default=str), encoding="utf-8")
 
     styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle(name="ReportTitle", parent=styles["Title"], fontName="Helvetica-Bold",
-        fontSize=22, leading=26, textColor=colors.HexColor("#102A43"), spaceAfter=5))
-    styles.add(ParagraphStyle(name="SubTitle", parent=styles["Normal"], fontSize=8.5,
+    styles.add(ParagraphStyle(name="Brand", parent=styles["Title"], fontName="Helvetica-Bold",
+        fontSize=21, leading=25, textColor=colors.HexColor("#102A43"), spaceAfter=4))
+    styles.add(ParagraphStyle(name="Sub", parent=styles["Normal"], fontSize=8.5,
         textColor=colors.HexColor("#52606D"), leading=12))
-    styles.add(ParagraphStyle(name="Section", parent=styles["Heading2"], fontSize=13,
-        leading=16, textColor=colors.HexColor("#102A43"), spaceBefore=9, spaceAfter=6))
-    styles.add(ParagraphStyle(name="Cell", parent=styles["BodyText"], fontSize=6.7, leading=8.5))
-    styles.add(ParagraphStyle(name="CellBold", parent=styles["BodyText"], fontName="Helvetica-Bold", fontSize=6.7, leading=8.5))
-    styles.add(ParagraphStyle(name="Small", parent=styles["BodyText"], fontSize=8, leading=10, textColor=colors.HexColor("#334E68")))
-    styles.add(ParagraphStyle(name="Footnote", parent=styles["BodyText"], fontSize=7, leading=9, textColor=colors.HexColor("#627D98")))
+    styles.add(ParagraphStyle(name="SectionPlain", parent=styles["Heading2"], fontSize=13,
+        leading=16, textColor=colors.HexColor("#102A43"), spaceBefore=10, spaceAfter=6))
+    styles.add(ParagraphStyle(name="BodyPlain", parent=styles["BodyText"], fontSize=9,
+        leading=13, textColor=colors.HexColor("#243B53"), spaceAfter=4))
+    styles.add(ParagraphStyle(name="TinyPlain", parent=styles["BodyText"], fontSize=7.2,
+        leading=9, textColor=colors.HexColor("#52606D")))
+    styles.add(ParagraphStyle(name="TablePlain", parent=styles["BodyText"], fontSize=7.5, leading=9))
+    styles.add(ParagraphStyle(name="TableBoldPlain", parent=styles["BodyText"], fontName="Helvetica-Bold", fontSize=7.5, leading=9))
+
     story = [
-        Paragraph("ALPHA CAPITAL INTELLIGENCE", styles["ReportTitle"]),
-        Paragraph("EQUITY MARKET SCAN | RESEARCH &amp; SIGNAL MONITOR", styles["SubTitle"]),
-        Spacer(1, 5*mm), Paragraph(escape(title), styles["Heading1"]),
-        Paragraph(f"Generated {now.strftime('%d %B %Y, %H:%M IST')}  |  Reporting currency: INR", styles["SubTitle"]),
-        Spacer(1, 7*mm)
+        Paragraph("ALPHA CAPITAL INTELLIGENCE", styles["Brand"]),
+        Paragraph("MARKET SCAN | INVESTOR SUMMARY", styles["Sub"]),
+        Spacer(1, 4*mm),
+        Paragraph(escape(title), styles["Heading1"]),
+        Paragraph(f"Prepared {now.strftime('%d %B %Y, %H:%M IST')}  |  Prices shown in INR where available", styles["Sub"]),
+        Spacer(1, 6*mm),
     ]
     kpi = Table([[
-        Paragraph(f"<b>{len(results):,}</b><br/><font size='7'>Stocks analysed</font>", styles["Small"]),
-        Paragraph(f"<b>{len(signalled):,}</b><br/><font size='7'>Signal-bearing</font>", styles["Small"]),
-        Paragraph(f"<b>{len(no_signal):,}</b><br/><font size='7'>No signal</font>", styles["Small"]),
-        Paragraph(f"<b>{len(errors):,}</b><br/><font size='7'>Data errors</font>", styles["Small"])
-    ]], colWidths=[42*mm]*4, rowHeights=[17*mm])
-    kpi.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,-1),colors.HexColor("#F0F4F8")),
-        ("BOX",(0,0),(-1,-1),0.5,colors.HexColor("#BCCCDC")),("INNERGRID",(0,0),(-1,-1),0.5,colors.white),
-        ("VALIGN",(0,0),(-1,-1),"MIDDLE"),("LEFTPADDING",(0,0),(-1,-1),8)]))
-    story += [kpi, Paragraph("Executive summary", styles["Section"]),
-        Paragraph(f"The scan processed <b>{len(results):,}</b> universe entries: <b>{len(signalled):,}</b> produced configured signals, "
-        f"<b>{len(no_signal):,}</b> completed without a signal, and <b>{len(errors):,}</b> returned a data or analysis error. "
-        f"The latest observed provider session is <b>{latest_session}</b>; <b>{older_count:,}</b> dated records precede it.", styles["Small"]),
-        Paragraph("Data quality &amp; validation", styles["Section"])]
-    quality = [["Control", "Observed result"],
-        ["Signal-bearing stocks with valid positive last price", f"{len(signalled)-len(invalid_prices)} / {len(signalled)}"],
-        ["Signal-bearing stocks with invalid/missing price", str(len(invalid_prices))],
-        ["Latest observed provider session", latest_session],
-        ["Dated records older than latest observed session", str(older_count)]]
-    qt = Table(quality, colWidths=[105*mm,60*mm], repeatRows=1)
-    qt.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#243B53")),
-        ("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),
-        ("FONTSIZE",(0,0),(-1,-1),8),("GRID",(0,0),(-1,-1),0.35,colors.HexColor("#D9E2EC")),
-        ("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F7F9FC")]),
-        ("VALIGN",(0,0),(-1,-1),"TOP"),("PADDING",(0,0),(-1,-1),6)]))
-    story += [qt, Paragraph("Signal frequency", styles["Section"])]
-    sig_rows = [["Signal definition", "Stocks"]] + [[cell(n,styles["Cell"]),str(c)] for n,c in sorted(signal_counts.items(),key=lambda x:(-x[1],x[0]))]
-    if len(sig_rows)==1: sig_rows.append(["No configured signals were generated.","0"])
-    sig_table=Table(sig_rows,colWidths=[135*mm,30*mm],repeatRows=1)
-    sig_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#243B53")),
-        ("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),
-        ("GRID",(0,0),(-1,-1),0.35,colors.HexColor("#D9E2EC")),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F7F9FC")]),
-        ("ALIGN",(1,1),(1,-1),"RIGHT"),("PADDING",(0,0),(-1,-1),5)]))
-    story += [sig_table, PageBreak(), Paragraph("Priority signal review",styles["Section"]),
-        Paragraph("Signal-bearing stocks ordered by signal presence and cross-sectional quant rank. Screening output only; not an investment recommendation.",styles["Small"])]
-    priority=[r for r in ordered if r.get("signals")]
-    p_rows=[["Ticker","Last price","Final bias","Quant rank","RSI","Rule strength","Observed signals"]]
-    for item in priority:
-        p_rows.append([cell(item.get("ticker"),styles["CellBold"]),number(item.get("price")),
-            str(item.get("combined_bias","NEUTRAL")).upper(),number(item.get("quant_rank_score"),1),
-            number(item.get("rsi"),1),f"{number(item.get('forecast_strength'),0)}/100",
-            cell(", ".join(item.get("signals",[])[:5]),styles["Cell"])])
-    if len(p_rows)==1: p_rows.append(["No signal-bearing stocks","","","","","",""])
-    pt=LongTable(p_rows,colWidths=[24*mm,21*mm,22*mm,19*mm,14*mm,25*mm,48*mm],repeatRows=1)
-    pt.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#243B53")),
-        ("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),
-        ("FONTSIZE",(0,0),(-1,-1),6.5),("GRID",(0,0),(-1,-1),0.3,colors.HexColor("#D9E2EC")),
-        ("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F7F9FC")]),
-        ("VALIGN",(0,0),(-1,-1),"TOP"),("PADDING",(0,0),(-1,-1),4)]))
-    story += [pt, PageBreak(), Paragraph("Appendix A | Full universe coverage",styles["Section"]),
-        Paragraph("All requested tickers are retained, including names with no signal or provider/analysis errors.",styles["Small"])]
-    u_rows=[["Ticker","Last price","Last bar date","Final bias","Quant rank","Status / signals"]]
-    for item in ordered:
-        dt=pd.to_datetime(item.get("date"),errors="coerce")
-        status=("ERROR: "+str(item.get("error"))) if item.get("error") else (", ".join(item.get("signals",[])[:3]) if item.get("signals") else "No configured signal")
-        u_rows.append([cell(item.get("ticker","UNKNOWN"),styles["CellBold"]),number(item.get("price")),
-            dt.date().isoformat() if pd.notna(dt) else "N/A",str(item.get("combined_bias","NEUTRAL")).upper(),
-            number(item.get("quant_rank_score"),1),cell(status,styles["Cell"])])
-    if len(u_rows)==1: u_rows.append(["No records","","","","",""])
-    ut=LongTable(u_rows,colWidths=[25*mm,22*mm,25*mm,22*mm,20*mm,59*mm],repeatRows=1)
-    ut.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#243B53")),
-        ("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),
-        ("FONTSIZE",(0,0),(-1,-1),6.3),("GRID",(0,0),(-1,-1),0.25,colors.HexColor("#D9E2EC")),
-        ("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F7F9FC")]),
-        ("VALIGN",(0,0),(-1,-1),"TOP"),("PADDING",(0,0),(-1,-1),3)]))
-    story += [ut, PageBreak(), Paragraph("Appendix B | Methodology, limitations &amp; risk disclosure",styles["Section"])]
-    disclosures=[
-        ("Signal interpretation","Signals are outputs of configured technical and quantitative screening rules. A signal is not a forecast guarantee or recommendation to transact."),
-        ("Forecast strength","Rule-based forecast strength is a heuristic score, not a statistically calibrated probability of a positive return."),
-        ("Historical performance","No strategy hit rate is presented as validated unless supported by a separately documented out-of-sample test. This scan does not establish predictive performance."),
-        ("Risk levels","Where available, target and stop are 5-session volatility-scaled triple-barrier scenarios using 1.5 × 20-session daily log-return volatility × sqrt(5). They are not calibrated forecasts or trade instructions."),
-        ("Data quality","Provider dates, missing prices and per-ticker errors are recorded. Successful retrieval does not prove every observation is complete or free from vendor revisions."),
-        ("Use of this report","For research and monitoring only. Independently validate source data, assumptions, liquidity, corporate actions, execution costs and strategy performance before making investment decisions.")
+        Paragraph(f"<b>{len(results):,}</b><br/><font size='7'>Stocks checked</font>", styles["BodyPlain"]),
+        Paragraph(f"<b>{len(signalled):,}</b><br/><font size='7'>Matched a rule</font>", styles["BodyPlain"]),
+        Paragraph(f"<b>{len(no_signal):,}</b><br/><font size='7'>No setup found</font>", styles["BodyPlain"]),
+        Paragraph(f"<b>{len(errors):,}</b><br/><font size='7'>Data issues</font>", styles["BodyPlain"]),
+    ]], colWidths=[42*mm]*4, rowHeights=[16*mm])
+    kpi.setStyle(TableStyle([
+        ("BACKGROUND",(0,0),(-1,-1),colors.HexColor("#F0F4F8")),
+        ("BOX",(0,0),(-1,-1),0.5,colors.HexColor("#BCCCDC")),
+        ("INNERGRID",(0,0),(-1,-1),0.5,colors.white),
+        ("VALIGN",(0,0),(-1,-1),"MIDDLE"),("LEFTPADDING",(0,0),(-1,-1),8)
+    ]))
+    story += [
+        kpi,
+        Paragraph("The takeaway", styles["SectionPlain"]),
+        Paragraph(
+            f"This scan checked <b>{len(results):,} stocks</b>. "
+            f"<b>{len(signalled):,}</b> matched at least one of the scanner's research rules. "
+            f"<b>{len(no_signal):,}</b> did not show a matching setup, and <b>{len(errors):,}</b> could not be assessed reliably because of a data or analysis issue.",
+            styles["BodyPlain"]),
+        Paragraph(
+            "A match is a starting point for further research—not a recommendation to buy or sell. "
+            "The scanner looks for patterns in market data; it does not assess every factor that can affect a company or its share price.",
+            styles["BodyPlain"]),
+        Paragraph("Stocks worth a closer look", styles["SectionPlain"]),
+        Paragraph(
+            "The list below shows stocks that matched at least one rule. 'Bullish' or 'Bearish' is the direction suggested by the combined screening rules, not a promise of future performance. "
+            "'Relative score' helps order the scan results; it is not a probability.",
+            styles["BodyPlain"]),
     ]
-    for heading,body in disclosures:
-        story.append(KeepTogether([Paragraph(escape(heading),styles["Heading3"]),Paragraph(escape(body),styles["Small"]),Spacer(1,3*mm)]))
+    priority = [r for r in ordered if r.get("signals")]
+    p_rows = [["Stock","Last price (INR)","Screening view","Relative score","Why it appeared"]]
+    for item in priority:
+        reasons = "; ".join(plain_signal(x) for x in item.get("signals", [])[:3])
+        p_rows.append([
+            Paragraph(escape(str(item.get("ticker","UNKNOWN"))), styles["TableBoldPlain"]),
+            number(item.get("price")),
+            bias_label(item.get("combined_bias")),
+            number(item.get("quant_rank_score"),1),
+            Paragraph(escape(reasons), styles["TablePlain"]),
+        ])
+    if len(p_rows) == 1:
+        p_rows.append(["No stocks matched the configured rules.", "", "", "", ""])
+    pt = LongTable(p_rows, colWidths=[25*mm,27*mm,27*mm,24*mm,68*mm], repeatRows=1)
+    pt.setStyle(TableStyle([
+        ("BACKGROUND",(0,0),(-1,0),colors.HexColor("#243B53")),
+        ("TEXTCOLOR",(0,0),(-1,0),colors.white),
+        ("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),
+        ("FONTSIZE",(0,0),(-1,-1),7.5),
+        ("GRID",(0,0),(-1,-1),0.3,colors.HexColor("#D9E2EC")),
+        ("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F7F9FC")]),
+        ("VALIGN",(0,0),(-1,-1),"TOP"),("PADDING",(0,0),(-1,-1),5)
+    ]))
+    story += [
+        pt,
+        Spacer(1, 4*mm),
+        Paragraph(f"Data date: {latest_session}. {older_count:,} dated records are older than the latest date found in this scan.", styles["TinyPlain"]),
+        PageBreak(),
+        Paragraph("Complete scan results", styles["SectionPlain"]),
+        Paragraph("Every requested stock is included below, including stocks with no matching setup and records affected by data issues.", styles["BodyPlain"])
+    ]
+    u_rows = [["Stock","Last price","Data date","Screening view","Result"]]
+    for item in ordered:
+        dt = pd.to_datetime(item.get("date"), errors="coerce")
+        status = ("Data/analysis issue: " + str(item.get("error"))) if item.get("error") else (
+            "; ".join(plain_signal(x) for x in item.get("signals", [])[:3]) if item.get("signals") else "No setup matched"
+        )
+        u_rows.append([
+            Paragraph(escape(str(item.get("ticker","UNKNOWN"))), styles["TableBoldPlain"]),
+            number(item.get("price")),
+            dt.date().isoformat() if pd.notna(dt) else "N/A",
+            bias_label(item.get("combined_bias")),
+            Paragraph(escape(status), styles["TablePlain"])
+        ])
+    if len(u_rows) == 1:
+        u_rows.append(["No stocks in this scan.", "", "", "", ""])
+    ut = LongTable(u_rows, colWidths=[27*mm,24*mm,25*mm,30*mm,65*mm], repeatRows=1)
+    ut.setStyle(TableStyle([
+        ("BACKGROUND",(0,0),(-1,0),colors.HexColor("#243B53")),
+        ("TEXTCOLOR",(0,0),(-1,0),colors.white),
+        ("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),
+        ("FONTSIZE",(0,0),(-1,-1),7),
+        ("GRID",(0,0),(-1,-1),0.25,colors.HexColor("#D9E2EC")),
+        ("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F7F9FC")]),
+        ("VALIGN",(0,0),(-1,-1),"TOP"),("PADDING",(0,0),(-1,-1),4)
+    ]))
+    story += [
+        ut, PageBreak(),
+        Paragraph("A note on the numbers", styles["SectionPlain"]),
+        Paragraph("The technical details below are included for transparency. You do not need to understand these indicators to read the investor summary.", styles["BodyPlain"])
+    ]
+    detail_rows = [["Stock","RSI","Rule strength","All detected signals"]]
+    for item in priority:
+        detail_rows.append([
+            Paragraph(escape(str(item.get("ticker","UNKNOWN"))), styles["TableBoldPlain"]),
+            number(item.get("rsi"),1),
+            number(item.get("forecast_strength"),0),
+            Paragraph(escape("; ".join(str(x) for x in item.get("signals",[]))), styles["TablePlain"])
+        ])
+    if len(detail_rows) == 1:
+        detail_rows.append(["No signal details available.", "", "", ""])
+    dt = LongTable(detail_rows, colWidths=[27*mm,18*mm,27*mm,99*mm], repeatRows=1)
+    dt.setStyle(TableStyle([
+        ("BACKGROUND",(0,0),(-1,0),colors.HexColor("#243B53")),
+        ("TEXTCOLOR",(0,0),(-1,0),colors.white),
+        ("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),
+        ("FONTSIZE",(0,0),(-1,-1),7),
+        ("GRID",(0,0),(-1,-1),0.25,colors.HexColor("#D9E2EC")),
+        ("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#F7F9FC")]),
+        ("VALIGN",(0,0),(-1,-1),"TOP"),("PADDING",(0,0),(-1,-1),4)
+    ]))
+    story += [
+        dt,
+        Paragraph("Important information and risks", styles["SectionPlain"]),
+        Paragraph("<b>Not a buy/sell call.</b> A stock appears because it matched one or more configured screening rules. This does not mean it is suitable for every investor.", styles["BodyPlain"]),
+        Paragraph("<b>Scores are not probabilities.</b> The relative screening score ranks stocks within this scan. Forecast strength is a rule-based heuristic and has not been shown here to be a calibrated probability of a positive return.", styles["BodyPlain"]),
+        Paragraph("<b>No proven returns are implied.</b> This report does not establish that the strategy will make money or that historical patterns will repeat.", styles["BodyPlain"]),
+        Paragraph("<b>Targets and stops are scenarios.</b> Where generated, they are volatility-based estimates, not guaranteed price levels or instructions to trade.", styles["BodyPlain"]),
+        Paragraph("<b>Do your own checks.</b> Review company announcements, financial results, valuation, liquidity, market conditions and your own risk tolerance before investing.", styles["BodyPlain"]),
+        Paragraph("Prepared for research and monitoring only. Not investment advice.", styles["TinyPlain"])
+    ]
 
-    def footer(canvas,doc):
+    def footer(canvas, doc):
         canvas.saveState()
-        w,h=A4
-        canvas.setStrokeColor(colors.HexColor("#D9E2EC")); canvas.line(18*mm,14*mm,w-18*mm,14*mm)
-        canvas.setFont("Helvetica",7); canvas.setFillColor(colors.HexColor("#627D98"))
-        canvas.drawString(18*mm,9*mm,"ALPHA CAPITAL INTELLIGENCE | RESEARCH MONITOR")
+        w, h = A4
+        canvas.setStrokeColor(colors.HexColor("#D9E2EC"))
+        canvas.line(18*mm,14*mm,w-18*mm,14*mm)
+        canvas.setFont("Helvetica",7)
+        canvas.setFillColor(colors.HexColor("#627D98"))
+        canvas.drawString(18*mm,9*mm,"ALPHA CAPITAL INTELLIGENCE | INVESTOR SUMMARY")
         canvas.drawRightString(w-18*mm,9*mm,f"Page {doc.page}")
         canvas.restoreState()
-    doc=SimpleDocTemplate(str(pdf_filename),pagesize=A4,rightMargin=18*mm,leftMargin=18*mm,
-        topMargin=17*mm,bottomMargin=20*mm,title=f"Alpha Capital Intelligence - {title}",author="Alpha Capital Intelligence")
-    doc.build(story,onFirstPage=footer,onLaterPages=footer)
-    logger.info("Professional PDF report saved to %s",pdf_filename)
-    logger.info("Text report saved to %s",filename)
-    logger.info("Full data saved to %s",json_filename)
+
+    doc = SimpleDocTemplate(str(pdf_filename), pagesize=A4, rightMargin=18*mm, leftMargin=18*mm,
+        topMargin=17*mm, bottomMargin=20*mm, title=f"Alpha Capital Intelligence - {title}",
+        author="Alpha Capital Intelligence")
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    logger.info("Plain-English investor PDF saved to %s", pdf_filename)
+    logger.info("Text report saved to %s", filename)
+    logger.info("Full data saved to %s", json_filename)
     return str(pdf_filename)
 
 def main():
