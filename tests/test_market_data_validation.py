@@ -110,9 +110,11 @@ def test_batch_download_force_refresh_bypasses_valid_cache(monkeypatch, tmp_path
     monkeypatch.setattr(fetcher, "_is_cache_valid", lambda path: True)
     downloaded = sample_frame().iloc[:3].copy()
     calls = []
+    download_options = []
 
     def fake_download(tickers, **kwargs):
         calls.append(list(tickers))
+        download_options.append(kwargs)
         frame = downloaded.copy()
         return frame
 
@@ -120,6 +122,7 @@ def test_batch_download_force_refresh_bypasses_valid_cache(monkeypatch, tmp_path
     result = fetcher.batch_download(["TEST.NS"], period="2y", force_refresh=True)
 
     assert calls == [["TEST.NS"]]
+    assert download_options[0]["auto_adjust"] is True
     assert "TEST.NS" in result
     assert len(result["TEST.NS"]) == 3
 
@@ -232,3 +235,22 @@ def test_purged_walk_forward_never_trains_on_overlapping_event_labels():
         test_start = dates[test_idx].min()
         assert (event_end[train_idx] < test_start).all()
         assert (dates[train_idx] < test_start).all()
+
+
+def test_batch_download_retries_transient_provider_failure(monkeypatch, tmp_path):
+    fetcher = YahooFinanceFetcher(cache_dir=str(tmp_path), max_retries=2, retry_delay=0)
+    calls = []
+
+    def flaky_download(tickers, **kwargs):
+        calls.append(list(tickers))
+        if len(calls) == 1:
+            raise RuntimeError("temporary provider error")
+        return sample_frame().iloc[:3].copy()
+
+    monkeypatch.setattr("src.data.fetcher.yf.download", flaky_download)
+    monkeypatch.setattr("src.data.fetcher.time.sleep", lambda seconds: None)
+    result = fetcher.batch_download(["TEST.NS"], period="2y", force_refresh=True)
+
+    assert len(calls) == 2
+    assert "TEST.NS" in result
+    assert len(result["TEST.NS"]) == 3
