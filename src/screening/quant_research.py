@@ -161,6 +161,110 @@ def evaluate_predictions(y_true,probability_up,returns=None):
         out["max_drawdown"]=float(np.min(wealth/np.maximum(peak,1e-12)-1))
     return out
 
+
+
+def deflated_sharpe_ratio(returns, n_trials=1, risk_free=0.0):
+    """Approximate Deflated Sharpe Ratio for one return series.
+
+    Returns the probability that the observed (non-annualized) Sharpe exceeds
+    the expected maximum Sharpe from n_trials under a zero-skill null. Use
+    returns at a consistent frequency and count every strategy/parameter trial.
+    This is a selection-bias diagnostic, not a substitute for untouched OOS data.
+    """
+    from scipy.stats import kurtosis, norm, skew
+
+    values = np.asarray(returns, dtype=float)
+    values = values[np.isfinite(values)] - float(risk_free)
+    if len(values) < 3 or n_trials < 1:
+        return {"error": "At least 3 returns and n_trials >= 1 are required."}
+    sd = float(np.std(values, ddof=1))
+    if not np.isfinite(sd) or sd <= 0:
+        return {"error": "Return volatility must be positive."}
+
+    sr = float(np.mean(values) / sd)
+    sample_skew = float(skew(values, bias=False))
+    sample_kurtosis = float(kurtosis(values, fisher=False, bias=False))
+    variance_term = 1.0 - sample_skew * sr + ((sample_kurtosis - 1.0) / 4.0) * sr ** 2
+    if not np.isfinite(variance_term) or variance_term <= 0:
+        return {"error": "Invalid Sharpe sampling variance; inspect return distribution."}
+    sr_se = float(np.sqrt(variance_term / (len(values) - 1)))
+
+    # Euler-Mascheroni approximation to the expected maximum of n_trials
+    # standard-normal variates, used to set the multiple-testing hurdle.
+    if n_trials == 1:
+        expected_max_z = 0.0
+    else:
+        gamma = 0.5772156649015329
+        expected_max_z = (
+            (1.0 - gamma) * norm.ppf(1.0 - 1.0 / n_trials)
+            + gamma * norm.ppf(1.0 - 1.0 / (n_trials * np.e))
+        )
+    benchmark_sr = float(expected_max_z * sr_se)
+    dsr = float(norm.cdf((sr - benchmark_sr) / sr_se))
+    return {
+        "observations": int(len(values)),
+        "trials": int(n_trials),
+        "sharpe_per_period": sr,
+        "selection_adjusted_sharpe_benchmark": benchmark_sr,
+        "deflated_sharpe_ratio": dsr,
+        "skewness": sample_skew,
+        "kurtosis_pearson": sample_kurtosis,
+        "method": "expected_max_sharpe_approximation",
+    }
+
+
+def probability_of_backtest_overfitting(returns_matrix, n_blocks=8):
+    """Estimate PBO using Combinatorially Symmetric Cross-Validation.
+
+    Input is observations x candidate strategies. Each CSCV split selects the
+    best in-sample Sharpe and measures its relative rank out of sample. PBO is
+    the fraction of splits where the selected strategy ranks below the OOS
+    median. This is a strategy-selection diagnostic; it does not replace
+    chronological walk-forward validation.
+    """
+    from itertools import combinations
+    from scipy.stats import rankdata
+
+    matrix = np.asarray(returns_matrix, dtype=float)
+    if matrix.ndim != 2 or matrix.shape[1] < 2:
+        return {"error": "returns_matrix must be observations x at least 2 strategies."}
+    if n_blocks < 4 or n_blocks % 2:
+        return {"error": "n_blocks must be an even integer >= 4."}
+    if matrix.shape[0] < n_blocks or not np.isfinite(matrix).all():
+        return {"error": "Need at least n_blocks complete observations; NaN/inf returns are not allowed."}
+
+    blocks = [part for part in np.array_split(np.arange(matrix.shape[0]), n_blocks) if len(part)]
+    n_strategies = matrix.shape[1]
+
+    def sharpe(sample):
+        vol = np.std(sample, axis=0, ddof=1)
+        mean = np.mean(sample, axis=0)
+        return np.divide(mean, vol, out=np.full(n_strategies, -np.inf), where=vol > 0)
+
+    pbo_flags = []
+    selected_oos_ranks = []
+    for in_blocks in combinations(range(n_blocks), n_blocks // 2):
+        in_set = set(in_blocks)
+        is_idx = np.concatenate([blocks[i] for i in in_blocks])
+        oos_idx = np.concatenate([blocks[i] for i in range(n_blocks) if i not in in_set])
+        is_scores = sharpe(matrix[is_idx])
+        winner = int(np.argmax(is_scores))
+        oos_scores = sharpe(matrix[oos_idx])
+        ranks = rankdata(oos_scores, method="average")
+        relative_rank = float(ranks[winner] / (n_strategies + 1.0))
+        selected_oos_ranks.append(relative_rank)
+        pbo_flags.append(relative_rank < 0.5)
+
+    return {
+        "pbo": float(np.mean(pbo_flags)),
+        "cscv_splits": int(len(pbo_flags)),
+        "n_strategies": int(n_strategies),
+        "n_observations": int(matrix.shape[0]),
+        "median_selected_oos_rank_pct": float(np.median(selected_oos_ranks) * 100.0),
+        "method": "combinatorially_symmetric_cross_validation",
+    }
+
+
 def build_panel(history_by_ticker, horizon=5, pt_sl=1.5):
     """Build a pooled point-in-time panel with causal features and triple-barrier outcomes."""
     blocks=[]
