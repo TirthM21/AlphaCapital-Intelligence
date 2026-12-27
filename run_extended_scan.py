@@ -88,11 +88,11 @@ def generate_aligned_bullish_charts(results: list, report_dir: Path, timestamp: 
             y_min, y_max = float(finite_bounds.min()), float(finite_bounds.max())
             padding = max((y_max - y_min) * 0.08, 0.5)
             ax.set_ylim(min(-3.25, y_min - padding), max(3.25, y_max + padding))
-        tick_start = int(np.floor(ax.get_ylim()[0] / 2.0) * 2)
-        tick_end = int(np.ceil(ax.get_ylim()[1] / 2.0) * 2)
-        ax.set_yticks(np.arange(tick_start, tick_end + 1, 2))
-        ax.set_yticklabels(["Significantly\nUndervalued", "Moderately\nUndervalued", "Fair Value",
-                            "Moderately\nOvervalued", "Significantly\nOvervalued"], fontsize=8)
+        # Numeric DVU ticks remain valid for any observed vertical range.
+        # The five valuation zones are communicated by the shaded bands.
+        tick_positions = np.linspace(ax.get_ylim()[0], ax.get_ylim()[1], 7)
+        ax.set_yticks(tick_positions)
+        ax.set_yticklabels([f"{value:+.1f}" for value in tick_positions], fontsize=8)
         ax.yaxis.tick_right()
         ax.yaxis.set_label_position("right")
         ax.set_ylabel("Relative value (dynamic volatility units)", fontsize=9)
