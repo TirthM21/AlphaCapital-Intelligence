@@ -37,6 +37,6 @@ jobs:
             tests/test_strategy_logic_regressions.py \
             tests/test_signal_direction_consistency.py \
             tests/test_quant_research.py \
-            tests/test_market_data_validation.py
+            tests/test_market_data_validation.py \\\n            tests/test_report_generation.py \\\n            tests/test_telegram_notifier.py
 
 # Re-run regression checks after probability and report updates.
