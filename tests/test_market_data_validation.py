@@ -122,3 +122,33 @@ def test_batch_download_force_refresh_bypasses_valid_cache(monkeypatch, tmp_path
     assert calls == [["TEST.NS"]]
     assert "TEST.NS" in result
     assert len(result["TEST.NS"]) == 3
+
+def test_triple_barrier_gap_through_stop_uses_opening_fill():
+    from src.screening.quant_research import triple_barrier_labels
+
+    n = 35
+    close = np.full(n, 100.0)
+    close[:25] = 100.0 + np.sin(np.arange(25)) * 0.8
+    close[25:] = 100.0
+    frame = pd.DataFrame(
+        {
+            "Open": close.copy(),
+            "High": close + 0.5,
+            "Low": close - 0.5,
+            "Close": close,
+            "Volume": np.full(n, 10000),
+        },
+        index=pd.bdate_range("2026-01-01", periods=n),
+    )
+    # At event 24, the next session opens below its volatility-scaled stop.
+    frame.iloc[25, frame.columns.get_loc("Open")] = 90.0
+    frame.iloc[25, frame.columns.get_loc("High")] = 91.0
+    frame.iloc[25, frame.columns.get_loc("Low")] = 89.0
+    frame.iloc[25, frame.columns.get_loc("Close")] = 90.5
+
+    labels = triple_barrier_labels(frame, horizon=5, volatility_window=20, pt_sl=1.5)
+    event = labels.iloc[24]
+
+    assert event["label"] == -1
+    assert event["event_end"] == frame.index[25]
+    assert event["event_return"] < -0.05
