@@ -145,20 +145,63 @@ class PurgedWalkForwardSplit:
             a=np.flatnonzero(train); b=np.flatnonzero(test)
             if len(a) and len(b): yield a,b
 
-def evaluate_predictions(y_true,probability_up,returns=None):
-    """Classification/calibration and optional long-only portfolio diagnostics."""
-    from sklearn.metrics import brier_score_loss,log_loss,roc_auc_score
-    y=np.asarray(y_true,dtype=int); p=np.clip(np.asarray(probability_up,dtype=float),1e-6,1-1e-6)
-    out={"observations":int(len(y)),"brier_score":float(brier_score_loss(y,p)),
-         "log_loss":float(log_loss(y,p,labels=[0,1])),"hit_rate":float(((p>=.5)==y).mean())}
-    out["roc_auc"]=float(roc_auc_score(y,p)) if len(np.unique(y))==2 else float("nan")
+def evaluate_predictions(y_true, probability_up, returns=None, threshold=0.5, calibration_bins=10):
+    """Evaluate binary forecasts with discrimination, calibration and optional returns."""
+    from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
+
+    raw_y = np.asarray(y_true, dtype=float)
+    raw_p = np.asarray(probability_up, dtype=float)
+    if raw_y.shape != raw_p.shape:
+        raise ValueError("y_true and probability_up must have identical shapes")
+    valid = np.isfinite(raw_y) & np.isfinite(raw_p)
+    y = raw_y[valid].astype(int)
+    p = np.clip(raw_p[valid], 1e-6, 1 - 1e-6)
+    if len(y) == 0 or not np.isin(y, [0, 1]).all():
+        raise ValueError("At least one finite observation with binary labels 0/1 is required")
+
+    base_rate = float(np.mean(y))
+    brier = float(brier_score_loss(y, p))
+    baseline_brier = base_rate * (1.0 - base_rate)
+    bins = []
+    ece = 0.0
+    edges = np.linspace(0.0, 1.0, max(2, int(calibration_bins)) + 1)
+    for i in range(len(edges) - 1):
+        mask = (p >= edges[i]) & (p < edges[i + 1] if i < len(edges) - 2 else p <= edges[i + 1])
+        if not mask.any():
+            continue
+        observed = float(np.mean(y[mask]))
+        predicted = float(np.mean(p[mask]))
+        weight = float(mask.mean())
+        ece += weight * abs(observed - predicted)
+        bins.append({"lower": float(edges[i]), "upper": float(edges[i+1]),
+                     "count": int(mask.sum()), "mean_probability": predicted,
+                     "observed_frequency": observed})
+    out = {
+        "observations": int(len(y)),
+        "base_rate": base_rate,
+        "brier_score": brier,
+        "brier_skill_score": float(1.0 - brier / baseline_brier) if baseline_brier > 0 else float("nan"),
+        "log_loss": float(log_loss(y, p, labels=[0, 1])),
+        "hit_rate_at_threshold": float(((p >= threshold) == y).mean()),
+        "threshold": float(threshold),
+        "expected_calibration_error": float(ece),
+        "calibration_bins": bins,
+        "roc_auc": float(roc_auc_score(y, p)) if len(np.unique(y)) == 2 else float("nan"),
+    }
     if returns is not None:
-        r=np.asarray(returns,dtype=float); strat=np.where(p>=.5,r,0.0)
-        sd=np.nanstd(strat,ddof=1)
-        out["mean_strategy_return"]=float(np.nanmean(strat))
-        out["annualized_sharpe"]=float(np.nanmean(strat)/sd*np.sqrt(252)) if len(strat)>1 and sd>0 else float("nan")
-        wealth=np.cumprod(1+np.nan_to_num(strat,nan=0)); peak=np.maximum.accumulate(wealth)
-        out["max_drawdown"]=float(np.min(wealth/np.maximum(peak,1e-12)-1))
+        raw_returns = np.asarray(returns, dtype=float)
+        if raw_returns.shape != raw_p.shape:
+            raise ValueError("returns must have the same shape as y_true")
+        r = raw_returns[valid]
+        finite_returns = np.isfinite(r)
+        selected = (p >= threshold) & finite_returns
+        strategy_returns = np.where(selected, r, 0.0)
+        sd = float(np.std(strategy_returns, ddof=1)) if len(strategy_returns) > 1 else float("nan")
+        out["mean_strategy_return"] = float(np.mean(strategy_returns))
+        out["annualized_sharpe"] = float(np.mean(strategy_returns) / sd * np.sqrt(252)) if np.isfinite(sd) and sd > 0 else float("nan")
+        wealth = np.cumprod(1.0 + strategy_returns)
+        peak = np.maximum.accumulate(wealth)
+        out["max_drawdown"] = float(np.min(wealth / np.maximum(peak, 1e-12) - 1.0))
     return out
 
 
@@ -331,15 +374,30 @@ def walk_forward_model_backtest(panel, n_splits=5, threshold=0.55, cost_bps=20):
     cohorts=selected.groupby("date")["net_return"].mean() if len(selected) else pd.Series(dtype=float)
     precision=float(selected["y"].mean()) if len(selected) else float("nan")
     recall=float(((prob>=threshold)&(y_true==1)).sum()/max(1,(y_true==1).sum()))
+    calibration = evaluate_predictions(y_true, prob, threshold=threshold)
+    from scipy.stats import spearmanr
+    daily_ics = []
+    for _, cohort in out.groupby("date"):
+        if len(cohort) >= 5 and cohort["probability"].nunique() > 1 and cohort["net_return"].nunique() > 1:
+            ic = spearmanr(cohort["probability"], cohort["net_return"]).statistic
+            if np.isfinite(ic):
+                daily_ics.append(float(ic))
+    mean_ic = float(np.mean(daily_ics)) if daily_ics else float("nan")
+    ic_std = float(np.std(daily_ics, ddof=1)) if len(daily_ics) > 1 else float("nan")
     return {
         "model":"elastic_net_logistic_triple_barrier",
         "validation":"purged_expanding_walk_forward",
         "threshold":float(threshold),"round_trip_cost_bps":int(cost_bps),
         "observations":int(len(out)),"trades":int(len(selected)),
         "trade_fraction":float(take.mean()),"precision":precision,"recall":recall,
-        "brier_score":float(brier_score_loss(y_true,prob)),
-        "log_loss":float(log_loss(y_true,np.clip(prob,1e-6,1-1e-6),labels=[0,1])),
-        "roc_auc":float(roc_auc_score(y_true,prob)) if len(np.unique(y_true))==2 else float("nan"),
+        "brier_score":calibration["brier_score"],
+        "brier_skill_score":calibration["brier_skill_score"],
+        "log_loss":calibration["log_loss"],
+        "expected_calibration_error":calibration["expected_calibration_error"],
+        "roc_auc":calibration["roc_auc"],
+        "mean_daily_rank_ic":mean_ic,
+        "daily_rank_ic_ir":float(mean_ic/ic_std*np.sqrt(252)) if np.isfinite(ic_std) and ic_std > 0 else float("nan"),
+        "rank_ic_dates":int(len(daily_ics)),
         "mean_net_trade_return":float(selected["net_return"].mean()) if len(selected) else float("nan"),
         "median_net_trade_return":float(selected["net_return"].median()) if len(selected) else float("nan"),
         "trade_win_rate":float((selected["net_return"]>0).mean()) if len(selected) else float("nan"),
