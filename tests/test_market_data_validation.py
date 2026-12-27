@@ -254,3 +254,21 @@ def test_batch_download_retries_transient_provider_failure(monkeypatch, tmp_path
     assert len(calls) == 2
     assert "TEST.NS" in result
     assert len(result["TEST.NS"]) == 3
+
+
+def test_cross_sectional_ranks_exclude_stale_asof_observations():
+    from src.screening.quant_research import FACTOR_COLUMNS, assign_cross_sectional_ranks
+
+    base = {key: float(i + 1) for i, key in enumerate(FACTOR_COLUMNS)}
+    results = [
+        {"ticker": "A", "date": "2026-12-24", "quant_factors": base},
+        {"ticker": "B", "date": "2026-12-24", "quant_factors": {**base, "mom_63": 99.0}},
+        {"ticker": "STALE", "date": "2026-12-23", "quant_factors": {**base, "mom_63": 999.0}},
+    ]
+    ranked = assign_cross_sectional_ranks(results)
+
+    assert ranked[0]["quant_rank_status"] == "ranked"
+    assert ranked[1]["quant_rank_status"] == "ranked"
+    assert ranked[2]["quant_rank_status"] == "stale_as_of"
+    assert ranked[2]["quant_rank_score"] is None
+    assert ranked[0]["quant_rank_as_of"] == "2026-12-24"
