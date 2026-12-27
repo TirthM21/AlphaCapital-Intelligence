@@ -27,7 +27,7 @@ jobs:
       - name: Install Telegram test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests reportlab pandas numpy
+          pip install requests reportlab
 
       - name: Verify Telegram credentials and upload a test PDF
         env:
@@ -40,7 +40,13 @@ jobs:
           import tempfile
           import requests
           from reportlab.pdfgen import canvas
-          from src.notifications.telegram_notifier import TelegramNotifier
+          import importlib.util
+          spec = importlib.util.spec_from_file_location(
+              "telegram_notifier", "src/notifications/telegram_notifier.py"
+          )
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          TelegramNotifier = module.TelegramNotifier
 
           token = os.getenv("TELEGRAM_BOT_TOKEN")
           chat_id = os.getenv("TELEGRAM_CHAT_ID")
