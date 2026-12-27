@@ -21,3 +21,4 @@ python-telegram-bot>=13.14
 
 # Report visualizations
 matplotlib>=3.7
+reportlab>=4.0
