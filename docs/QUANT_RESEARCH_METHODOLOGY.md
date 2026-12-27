@@ -26,6 +26,12 @@ python run_quant_research_backtest.py --full --cost-bps 30
 
 The 30 bp default is an explicit sensitivity assumption, not a claim about every NSE stock. Change it to reflect brokerage, STT, exchange charges, GST, stamp duty, slippage, impact and liquidity for the securities and order sizes being studied.
 
+## India-specific evidence and implications
+
+- Chui, Ranganathan, Rohit and Veeraraghavan (2023), *Momentum, reversals and liquidity: Indian evidence*, Pacific-Basin Finance Journal 82, 102193. Their BSE sample finds intermediate/long-horizon momentum, stronger momentum among more liquid stocks, and short/intermediate reversals concentrated in illiquid stocks. This is directly relevant to testing liquidity-conditioned momentum and separate liquid/illiquid universes; it does not validate the current model's weights. https://doi.org/10.1016/j.pacfin.2023.102193
+- Mohapatra and Misra (2020), *Momentum returns: A portfolio-based empirical study to establish evidence, factors and profitability in Indian stock market*, IIMB Management Review 32(1), 75-84. https://doi.org/10.1016/j.iimb.2019.07.007
+- Sehgal and Pandey (2021), *Firm quality and stock returns: Evidence from India*, Investment Analysts Journal 50(3), 189-208. The paper highlights profitability and safety dimensions of quality. Adding these requires point-in-time financial statements, not current snapshot fundamentals. https://doi.org/10.1080/10293523.2021.1991130
+
 ## Research references
 
 1. Cakici, Fieberg, Metko and Zaremba (2023), *Machine learning goes global: Cross-sectional return predictability in international stock markets*, Journal of Economic Dynamics and Control 155, 104725. https://doi.org/10.1016/j.jedc.2023.104725
