@@ -16,7 +16,7 @@ The former weighted RSI/EMA/volume formula has been replaced by a nearest-neighb
 For each observation, the profit and stop barriers are set using rolling daily log-return volatility scaled by the square root of the maximum holding horizon. The first barrier touched determines the event label; otherwise the vertical time barrier determines the outcome. If both price barriers are touched within the same OHLC bar, the implementation resolves the ambiguity conservatively in favor of the stop barrier. Event end timestamps are retained for purging.
 
 ### Purged expanding-window validation
-The optional research backtest pools causal factor rows across securities, fits an elastic-net logistic classifier to triple-barrier outcomes, and evaluates strictly chronological expanding folds. Training events whose label-resolution windows overlap the test period are removed. It reports out-of-sample Brier score, log loss, ROC AUC, precision, recall, net trade returns and signal-date cohort returns. A configurable round-trip cost haircut is applied. It deliberately does not report annualized Sharpe or portfolio drawdown from overlapping event returns; those require a position-level portfolio simulator.
+The optional research backtest pools causal factor rows across securities, fits an elastic-net logistic classifier to triple-barrier outcomes, and evaluates strictly chronological expanding folds. Training events whose label-resolution windows overlap the test period are removed. It reports out-of-sample Brier score, Brier skill versus the base-rate forecast, log loss, ROC AUC, expected calibration error, precision, recall, net trade returns, signal-date cohort returns and daily cross-sectional Spearman rank IC/ICIR when cohort size permits. A configurable round-trip cost haircut is applied. It deliberately does not report annualized Sharpe or portfolio drawdown from overlapping event returns; those require a position-level portfolio simulator.
 
 Run:
 ```bash
@@ -37,6 +37,10 @@ The 30 bp default is an explicit sensitivity assumption, not a claim about every
 7. Salhi et al. (2016), *Regime switching model for financial data: Empirical risk analysis*, Physica A 461, 148-157. https://doi.org/10.1016/j.physa.2016.05.002
 8. Chui, Ranganathan, Rohit and Veeraraghavan (2023), *Momentum, reversals and liquidity: Indian evidence*, Pacific-Basin Finance Journal 82, 102193. https://doi.org/10.1016/j.pacfin.2023.102193. This is particularly relevant to NSE screening because it documents the interaction between momentum, reversal and liquidity in Indian equities.
 
+## Selection-bias diagnostics
+
+`probability_of_backtest_overfitting(returns_matrix, n_blocks=8)` implements CSCV on a complete observations-by-strategies return matrix. It estimates the fraction of symmetric splits in which the in-sample winner ranks below the out-of-sample median. `deflated_sharpe_ratio(returns, n_trials)` applies an expected-maximum-Sharpe hurdle that increases with the number of tried strategies and accounts for skewness and kurtosis. Both require the complete record of candidate trials; do not pass only the winning strategy and interpret the result as a full search correction. CSCV/PBO complements, but does not replace, chronological walk-forward and a final untouched holdout.
+
 ## Limitations and next validation gates
 
 - The scanner's daily factor score is a transparent heuristic composite; weights have not been optimized or validated as profitable.
@@ -45,3 +49,16 @@ The 30 bp default is an explicit sensitivity assumption, not a claim about every
 - The research runner should be evaluated across multiple market regimes and universes, with sensitivity analysis for horizons, barrier widths, transaction costs and model hyperparameters. Do not promote a model based on one holdout or a single Sharpe ratio.
 - Historical yfinance data and the current universe may have survivorship and revision biases. Results are conditional on the data source and universe actually supplied.
 - No model is deployed to place orders.
+
+
+## Additional literature added to the research reading list
+
+- Gu, Kelly and Xiu (2020), *Empirical Asset Pricing via Machine Learning*, Review of Financial Studies. https://doi.org/10.1093/rfs/hhaa009
+- Fama and French (2015), *A five-factor asset pricing model*, Journal of Financial Economics. https://doi.org/10.1016/j.jfineco.2014.10.010
+- Kelly, Pruitt and Su (2019), *Characteristics are covariances: A unified model of risk and return*, Journal of Financial Economics. https://doi.org/10.1016/j.jfineco.2019.05.001
+- Kozak, Nagel and Santosh (2020), *Shrinking the cross-section*, Journal of Financial Economics. https://doi.org/10.1016/j.jfineco.2019.06.008
+- Harvey, Liu and Zhu (2016), *... and the Cross-Section of Expected Returns*, Review of Financial Studies. https://doi.org/10.1093/rfs/hhv059
+- Arian, Mobarekeh and Seco (2024), *Backtest overfitting in the machine learning era*, Knowledge-Based Systems. https://doi.org/10.1016/j.knosys.2024.112477
+- Corsi (2009), *A Simple Approximate Long-Memory Model of Realized Volatility*, Journal of Financial Econometrics. https://doi.org/10.1093/jjfinec/nbp001
+- Kato (2024), *Conformal Predictive Portfolio Selection*, arXiv. https://arxiv.org/abs/2410.16333
+- Capponi et al. (2025), *The nonstationarity-complexity tradeoff in return prediction*, arXiv. https://arxiv.org/abs/2512.23596
