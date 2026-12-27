@@ -152,3 +152,55 @@ def test_triple_barrier_gap_through_stop_uses_opening_fill():
     assert event["label"] == -1
     assert event["event_end"] == frame.index[25]
     assert event["event_return"] < -0.05
+
+
+def test_deflated_sharpe_ratio_accounts_for_number_of_trials():
+    from src.screening.quant_research import deflated_sharpe_ratio
+
+    rng = np.random.default_rng(17)
+    returns = rng.normal(0.001, 0.01, 500)
+    one_trial = deflated_sharpe_ratio(returns, n_trials=1)
+    many_trials = deflated_sharpe_ratio(returns, n_trials=100)
+
+    assert 0.0 <= many_trials["deflated_sharpe_ratio"] <= 1.0
+    assert many_trials["deflated_sharpe_ratio"] <= one_trial["deflated_sharpe_ratio"]
+    assert many_trials["trials"] == 100
+
+
+def test_pbo_cscv_reports_valid_selection_diagnostic():
+    from src.screening.quant_research import probability_of_backtest_overfitting
+
+    rng = np.random.default_rng(2026)
+    returns = rng.normal(0.0002, 0.01, (160, 12))
+    result = probability_of_backtest_overfitting(returns, n_blocks=8)
+
+    assert 0.0 <= result["pbo"] <= 1.0
+    assert result["cscv_splits"] == 70
+    assert result["n_strategies"] == 12
+
+
+def test_value_chart_renders_dynamic_axis_without_tick_label_mismatch(tmp_path):
+    from run_extended_scan import generate_aligned_bullish_charts
+
+    prices = 100.0 + np.linspace(0, 2, 35)
+    prices[-1] = 125.0  # Deliberate extreme observation expands the DVU axis.
+    chart_data = []
+    for i, close in enumerate(prices):
+        open_price = close - 0.2
+        chart_data.append({
+            "Date": str(pd.Timestamp("2026-01-01") + pd.Timedelta(days=i)),
+            "Open": open_price,
+            "High": max(open_price, close) + 0.5,
+            "Low": min(open_price, close) - 0.5,
+            "Close": close,
+        })
+
+    result = generate_aligned_bullish_charts(
+        [{"ticker": "CHARTTEST.NS", "combined_bias": "bullish",
+          "quant_rank_score": 90.0, "chart_data": chart_data, "signals": []}],
+        tmp_path,
+        "test",
+    )
+
+    assert len(result) == 1
+    assert result[0].exists()
