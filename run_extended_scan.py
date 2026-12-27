@@ -34,101 +34,6 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def generate_aligned_bullish_charts(results: list, report_dir: Path, timestamp: str) -> list:
-    """Create a single-panel, candlestick-free ValueCharts-style chart."""
-    from src.analysis.valuecharts import calculate_valuecharts, value_zone_color, ZONE_LABELS
-
-    chart_files = []
-    buys = sorted(
-        [r for r in results if r.get("combined_bias") == "bullish" and r.get("chart_data")],
-        key=lambda r: r.get("quant_rank_score") if r.get("quant_rank_score") is not None else -1,
-        reverse=True,
-    )[:20]  # Keep the PDF within practical document-delivery limits.
-    edges = [-3.0, -2.0, -1.0, 1.0, 2.0, 3.0]
-    labels = [ZONE_LABELS[0], ZONE_LABELS[1], ZONE_LABELS[2], ZONE_LABELS[3], ZONE_LABELS[4]]
-    for item in buys:
-        data = pd.DataFrame(item["chart_data"])
-        required = {"Open", "High", "Low", "Close"}
-        if not required.issubset(data.columns):
-            continue
-        for col in required:
-            data[col] = pd.to_numeric(data[col], errors="coerce")
-        data = data.dropna(subset=list(required)).tail(120).reset_index(drop=True)
-        if len(data) < 10:
-            continue
-        values = calculate_valuecharts(data)
-        valid = values.dropna(subset=["VC_Close", "VC_High", "VC_Low"]).copy()
-        if valid.empty:
-            continue
-
-        x = np.arange(len(valid))
-        close = valid["VC_Close"].to_numpy(dtype=float)
-        high = valid["VC_High"].to_numpy(dtype=float)
-        low = valid["VC_Low"].to_numpy(dtype=float)
-        fig, ax = plt.subplots(figsize=(14, 7.5))
-        fig.patch.set_facecolor("white")
-        ax.set_facecolor("white")
-        for lo, hi, label in zip(edges[:-1], edges[1:], labels):
-            ax.axhspan(lo, hi, color=value_zone_color(label), alpha=0.13, linewidth=0, zorder=0)
-        for level in (-2, -1, 0, 1, 2):
-            ax.axhline(level, color="#697586", linewidth=0.8, linestyle="--" if level else "-", zorder=1)
-        ax.fill_between(x, low, high, color="#4776b4", alpha=0.10, linewidth=0, zorder=2)
-        ax.plot(x, close, color="#1769aa", linewidth=2.25, label="Value (Close, DVU)", zorder=4)
-
-        latest = valid.iloc[-1]
-        current = float(latest["VC_Close"])
-        zone = latest["VC_Zone"]
-        zone_color = value_zone_color(zone)
-        ax.scatter([x[-1]], [current], s=55, color=zone_color, edgecolor="white", linewidth=1.2, zorder=5)
-        ax.annotate(f"{current:+.2f} DVU", (x[-1], current), xytext=(9, 0),
-                    textcoords="offset points", va="center", fontsize=9, weight="bold", color="#172b4d")
-        # Expand the vertical range to show genuine extreme DVU observations.
-        finite_bounds = np.concatenate([low[np.isfinite(low)], high[np.isfinite(high)], close[np.isfinite(close)]])
-        if finite_bounds.size:
-            y_min, y_max = float(finite_bounds.min()), float(finite_bounds.max())
-            padding = max((y_max - y_min) * 0.08, 0.5)
-            ax.set_ylim(min(-3.25, y_min - padding), max(3.25, y_max + padding))
-        # Numeric DVU ticks remain valid for any observed vertical range.
-        # The five valuation zones are communicated by the shaded bands.
-        tick_positions = np.linspace(ax.get_ylim()[0], ax.get_ylim()[1], 7)
-        ax.set_yticks(tick_positions)
-        ax.set_yticklabels([f"{value:+.1f}" for value in tick_positions], fontsize=8)
-        ax.yaxis.tick_right()
-        ax.yaxis.set_label_position("right")
-        ax.set_ylabel("Relative value (dynamic volatility units)", fontsize=9)
-        if "Date" in valid.columns:
-            dates = pd.to_datetime(valid["Date"], errors="coerce")
-            ticks = np.unique(np.linspace(0, len(valid)-1, min(7, len(valid))).astype(int))
-            ax.set_xticks(ticks)
-            ax.set_xticklabels([dates.iloc[i].strftime("%d %b %y") if pd.notna(dates.iloc[i])
-                                else str(valid.iloc[i]["Date"])[:10] for i in ticks], fontsize=8)
-        ax.set_xlim(-1, len(valid)+5)
-        ax.set_xlabel("Trading sessions", fontsize=9)
-        ax.set_title(f'{item.get("ticker", "Stock")} | Value Chart', loc="left",
-                     fontsize=15, weight="bold", color="#172b4d", pad=20)
-        ax.text(0.01, 1.015, "Volatility-normalized close • 5-session floating axis • 5-session volatility",
-                transform=ax.transAxes, fontsize=8, color="#667085", va="bottom")
-        ax.text(0.99, 1.015, f"{zone} | {current:+.2f} DVU", transform=ax.transAxes,
-                fontsize=9, weight="bold", color=zone_color, ha="right", va="bottom")
-        ax.grid(axis="x", color="#e6eaf0", linewidth=0.65)
-        ax.tick_params(axis="both", colors="#475467", length=0, pad=8)
-        for spine in ("top", "left", "bottom"):
-            ax.spines[spine].set_visible(False)
-        ax.spines["right"].set_color("#d0d5dd")
-        ax.legend(loc="upper left", frameon=False, fontsize=8)
-        prob_text = "Strategy performance not validated; chart is a technical screening view"
-        signals = ", ".join(item.get("signals", [])[:5])
-        fig.text(0.07, 0.025, f"{prob_text} | Signals: {signals}", fontsize=8, color="#475467")
-        fig.text(0.93, 0.025, "Display thresholds: ±1 / ±2 DVU", fontsize=7,
-                 color="#667085", ha="right")
-        fig.subplots_adjust(left=0.08, right=0.86, top=0.88, bottom=0.13)
-        ticker = str(item.get("ticker", "stock")).replace("/", "_").replace(".", "_")
-        path = report_dir / f"{ticker}_{timestamp}_valuecharts.png"
-        fig.savefig(path, dpi=160, facecolor="white")
-        plt.close(fig)
-        chart_files.append(path)
-    return chart_files
-
 def generate_report(results: list, title: str):
     """Generate and display a report of the signals found."""
     now = datetime.now(ZoneInfo("Asia/Kolkata"))
@@ -249,10 +154,6 @@ def generate_report(results: list, title: str):
             )
             report_lines.append(row)
             
-    chart_files = generate_aligned_bullish_charts(results, report_dir, timestamp)
-    report_lines.append(f"\nALIGNED BULLISH CHARTS: {len(chart_files)} generated (up to 20 highest-ranked aligned bullish examples; all scanned tickers remain in the detailed universe table).")
-    for chart_path in chart_files:
-        report_lines.append(f"  • {chart_path}")
 
     # Output to console
     print("\n".join(report_lines))
@@ -275,7 +176,7 @@ def generate_report(results: list, title: str):
                   fontsize=17, weight="bold", va="top")
         page.text(0.07, 0.91, f"Generated: {now.strftime('%Y-%m-%d %H:%M:%S')}",
                   fontsize=9, va="top")
-        page.text(0.07, 0.875, f"Stocks with signals: {sum(bool(r.get('signals')) for r in results)} | aligned bullish charts: {len(chart_files)}",
+        page.text(0.07, 0.875, f"Stocks with signals: {sum(bool(r.get('signals')) for r in results)}",
                   fontsize=10, va="top")
         y = 0.83
         for line in report_lines:
@@ -290,16 +191,6 @@ def generate_report(results: list, title: str):
                 y -= 0.018
         pdf.savefig(page, bbox_inches="tight")
         plt.close(page)
-
-        # Include each generated ValueCharts image as a full PDF page.
-        for chart_path in chart_files:
-            chart_fig = plt.figure(figsize=(11.69, 8.27))
-            chart_ax = chart_fig.add_axes([0.025, 0.025, 0.95, 0.92])
-            chart_ax.imshow(plt.imread(chart_path))
-            chart_ax.axis("off")
-            chart_fig.suptitle(chart_path.stem, fontsize=10)
-            pdf.savefig(chart_fig, bbox_inches="tight")
-            plt.close(chart_fig)
 
     logger.info(f"PDF report saved to {pdf_filename}")
     logger.info(f"Full data saved to {json_filename}")
@@ -439,10 +330,6 @@ def main():
             res.setdefault("price", round(float(df["Close"].iloc[-1]), 2))
             
             if res.get('signals'):
-                if res.get("combined_bias") == "bullish":
-                    chart_frame = df.tail(120).copy()
-                    chart_frame.index = chart_frame.index.map(str)
-                    res["chart_data"] = chart_frame.reset_index(names="Date").to_dict(orient="records")
                 if args.backtest and len(df) > 60:
                     hist_res = score_extended_signals(ticker, df.iloc[:-30])
                     if hist_res.get('signals'):
