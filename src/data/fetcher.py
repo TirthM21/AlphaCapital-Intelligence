@@ -473,14 +473,36 @@ class YahooFinanceFetcher:
                 missing_tickers.append(ticker)
 
             if missing_tickers and not cached_only:
-                data = yf.download(
-                    missing_tickers,
-                    period=period,
-                    interval=interval,
-                    group_by=group_by,
-                    threads=threads,
-                    progress=False
-                )
+                data = pd.DataFrame()
+                for attempt in range(self.max_retries):
+                    try:
+                        data = yf.download(
+                            missing_tickers,
+                            period=period,
+                            interval=interval,
+                            group_by=group_by,
+                            threads=threads,
+                            progress=False,
+                            auto_adjust=True,
+                            actions=False,
+                        )
+                        if isinstance(data, pd.DataFrame) and not data.empty:
+                            break
+                        logger.warning(
+                            "Yahoo batch returned no rows for %s tickers (attempt %s/%s).",
+                            len(missing_tickers), attempt + 1, self.max_retries,
+                        )
+                    except Exception as exc:
+                        logger.warning(
+                            "Yahoo batch download failed (attempt %s/%s): %s",
+                            attempt + 1, self.max_retries, exc,
+                        )
+                    if attempt < self.max_retries - 1:
+                        time.sleep(self.retry_delay * (attempt + 1))
+
+                if data.empty:
+                    logger.error("Yahoo returned no batch data after %s attempts for %s tickers.",
+                                 self.max_retries, len(missing_tickers))
 
                 if len(missing_tickers) == 1:
                     ticker = missing_tickers[0]
