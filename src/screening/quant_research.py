@@ -50,13 +50,32 @@ def latest_factor_snapshot(df):
     return {} if f.empty else {k:float(f.iloc[-1][k]) for k in FACTOR_COLUMNS}
 
 def assign_cross_sectional_ranks(results: List[Dict]):
+    # Cross-sectional ranks are comparable only when observations share the
+    # same as-of session. Never mix stale prices with the latest market date.
+    parsed_dates = []
+    for item in results:
+        value = pd.to_datetime(item.get("date"), errors="coerce")
+        parsed_dates.append(value.normalize() if pd.notna(value) else pd.NaT)
+    dated_mode = any(pd.notna(value) for value in parsed_dates)
+    latest_date = max((value for value in parsed_dates if pd.notna(value)), default=pd.NaT)
+
     rows=[]; ids=[]
     for i,item in enumerate(results):
+        item["quant_rank_score"] = None
+        item["quant_rank_percentile"] = None
+        item["quant_rank_as_of"] = None
+        item["quant_rank_status"] = "missing_date" if dated_mode and pd.isna(parsed_dates[i]) else "not_ranked"
+        if dated_mode and parsed_dates[i] != latest_date:
+            item["quant_rank_status"] = "stale_as_of"
+            continue
         d=item.get("quant_factors",{})
-        if all(np.isfinite(d.get(k,np.nan)) for k in FACTOR_COLUMNS): rows.append(d); ids.append(i)
-    for item in results:
-        item.setdefault("quant_rank_score",None); item.setdefault("quant_rank_percentile",None)
-    if len(rows)<2: return results
+        if all(np.isfinite(d.get(k,np.nan)) for k in FACTOR_COLUMNS):
+            rows.append(d); ids.append(i)
+    if len(rows)<2:
+        for i in ids:
+            results[i]["quant_rank_status"] = "insufficient_cross_section"
+            results[i]["quant_rank_as_of"] = str(latest_date.date()) if dated_mode else None
+        return results
     frame=pd.DataFrame(rows,index=ids); rank=frame.rank(pct=True)
     score=(.18*rank.mom_21+.20*rank.mom_63+.16*rank.mom_126+.10*rank.reversal_5+
            .16*rank.trend_tstat+.10*(1-rank.realized_vol_21)+.06*(1-rank.downside_vol_21)+.04*(1-rank.amihud_21))*100
@@ -65,6 +84,8 @@ def assign_cross_sectional_ranks(results: List[Dict]):
         results[i]["quant_rank_score"]=round(float(score.loc[i]),2)
         results[i]["quant_rank_percentile"]=round(float(pct.loc[i]),1)
         results[i]["quant_factor_ranks"]={k:round(float(rank.loc[i,k]*100),1) for k in FACTOR_COLUMNS}
+        results[i]["quant_rank_status"] = "ranked"
+        results[i]["quant_rank_as_of"] = str(latest_date.date()) if dated_mode else None
     return results
 
 def lorentzian_knn_score(df,horizon=5,lookback=180,neighbors=15,min_samples=40):
