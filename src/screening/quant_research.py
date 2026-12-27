@@ -94,14 +94,31 @@ def triple_barrier_labels(df,horizon=5,volatility_window=20,pt_sl=1.5):
         if not np.isfinite(s) or s<=0 or entry<=0: continue
         up=entry*np.exp(pt_sl*s*np.sqrt(horizon)); down=entry*np.exp(-pt_sl*s*np.sqrt(horizon))
         label=0; end=min(i+horizon,len(x)-1)
+        exit_price = None
         for j in range(i+1,end+1):
-            hit_up=x.High.iloc[j]>=up; hit_down=x.Low.iloc[j]<=down
+            bar_open = float(x.Open.iloc[j])
+            hit_up = x.High.iloc[j] >= up
+            hit_down = x.Low.iloc[j] <= down
+
+            # Daily OHLC cannot reveal the intraday path. If both barriers
+            # trade during one bar, resolve adversely. If the session opens
+            # through a barrier, use the opening price to reflect gap risk;
+            # otherwise assume a limit/stop fill at the barrier.
+            if bar_open >= up:
+                label, end, exit_price = 1, j, bar_open
+                break
+            if bar_open <= down:
+                label, end, exit_price = -1, j, bar_open
+                break
             if hit_up or hit_down:
-                label=-1 if hit_down else 1; end=j; break
+                label = -1 if hit_down else 1
+                end = j
+                exit_price = down if hit_down else up
+                break
+        if exit_price is None:
+            exit_price = float(c.iloc[end])
         labels[i]=label; ends[i]=x.index[end]
-        if label == 1: event_returns[i]=up/entry-1.0
-        elif label == -1: event_returns[i]=down/entry-1.0
-        else: event_returns[i]=c.iloc[end]/entry-1.0
+        event_returns[i]=exit_price/entry-1.0
     return pd.DataFrame({"label":labels,"event_end":ends,"event_return":event_returns},index=x.index)
 
 class PurgedWalkForwardSplit:
