@@ -12,6 +12,9 @@ on:
         description: 'Universe to scan (full, fno, nifty, midcap, smallcap, nasdaq)'
         default: 'full'
 
+permissions:
+  contents: write
+
 jobs:
   scan:
     runs-on: ubuntu-24.04
@@ -39,6 +42,19 @@ jobs:
             python run_extended_scan.py --full
           else
             python run_extended_scan.py --${{ github.event.inputs.scan_type }}
+          fi
+
+      - name: Persist daily NSE FII/DII flow history
+        if: always()
+        run: |
+          if [ -f data/market_context/fii_dii_history.csv ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/market_context/fii_dii_history.csv
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: update NSE FII DII flow history"
+              git push
+            fi
           fi
 
       - name: Upload scan reports (TXT, JSON and PDF)
