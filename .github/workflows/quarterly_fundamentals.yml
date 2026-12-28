@@ -1,0 +1,50 @@
+name: Quarterly Fundamental Quant Screen
+
+on:
+  schedule:
+    # Quarterly after the main Indian results seasons: 15 Feb, May, Aug, Nov.
+    - cron: '0 12 15 2,5,8,11 *'
+  workflow_dispatch:
+    inputs:
+      index:
+        description: 'Universe to screen'
+        required: false
+        default: 'NIFTY 500'
+
+permissions:
+  contents: read
+
+jobs:
+  quarterly-fundamentals:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run quarterly fundamental screen
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python run_quarterly_fundamentals.py --index "${{ github.event.inputs.index }}"
+          else
+            python run_quarterly_fundamentals.py --index "NIFTY 500"
+          fi
+      - name: Upload PDF, CSV and JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quarterly-fundamental-quant-report
+          path: data/reports/fundamentals/
+          if-no-files-found: warn
+          retention-days: 90
