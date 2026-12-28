@@ -30,7 +30,16 @@ def conviction_metrics(item: Dict) -> Dict:
         and ((bias == "bullish" and bullish > bearish) or
              (bias == "bearish" and bearish > bullish))
     )
-    score = 0.60 * min(max(forecast, 0.0), 100.0) + 0.40 * consensus * 100.0
+    liquidity = float(item.get("liquidity_score", 50) or 0)
+    volume = float(item.get("volume_pressure_score", 50) or 0)
+    kalman = float(item.get("kalman_directional_score", 50) or 0)
+    score = (
+        0.35 * min(max(forecast, 0.0), 100.0)
+        + 0.25 * consensus * 100.0
+        + 0.15 * kalman
+        + 0.15 * volume
+        + 0.10 * liquidity
+    )
     return {
         "is_high_conviction": bool(eligible),
         "conviction_score": round(score, 2),
