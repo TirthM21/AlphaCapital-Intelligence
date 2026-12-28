@@ -50,7 +50,7 @@ jobs:
           if [ -f data/market_context/fii_dii_history.csv ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data/market_context/fii_dii_history.csv
+            git add -f data/market_context/fii_dii_history.csv
             if ! git diff --cached --quiet; then
               git commit -m "chore: update NSE FII DII flow history"
               git push
