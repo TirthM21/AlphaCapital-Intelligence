@@ -66,12 +66,10 @@ def calculate_market_quality(frame, direction=None):
     amihud = float((returns.abs() / turnover.replace(0, np.nan)).tail(20).dropna().mean()) if len(turnover) else np.nan
     _, slope, innovation = kalman_local_trend(np.log(close.tail(120).values))
     liquidity_score = float(np.clip(np.log1p(avg_turnover / 1e7) / np.log1p(100), 0, 1) * 100)
-    volume_score = float(np.clip(50 + 25 * np.tanh(np.log(max(pressure, 1e-6))), 0, 100)) if np.isfinite(pressure) else 0.0
-    directional_score = 50.0
-    if direction == "bullish":
-        directional_score = 100.0 if slope > 0 else 0.0
-    elif direction == "bearish":
-        directional_score = 100.0 if slope < 0 else 0.0
+    aligned_pressure = pressure if direction != "bearish" else (1.0 / pressure if pressure > 0 else np.nan)
+    volume_score = float(np.clip(50 + 25 * np.tanh(np.log(max(aligned_pressure, 1e-6))), 0, 100)) if np.isfinite(aligned_pressure) else 0.0
+    directional_slope = slope if direction == "bullish" else (-slope if direction == "bearish" else 0.0)
+    directional_score = float(50 + 50 * np.tanh(directional_slope * 1000)) if np.isfinite(directional_slope) else 50.0
     result.update({
         "avg_turnover_20d_inr": round(avg_turnover, 2),
         "median_turnover_60d_inr": round(median_turnover, 2) if np.isfinite(median_turnover) else np.nan,
