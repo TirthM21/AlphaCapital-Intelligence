@@ -44,4 +44,4 @@ jobs:
             tests/test_report_generation.py \
             tests/test_telegram_notifier.py
 
-# Regression coverage includes report rendering, Telegram delivery, sector-relative fundamental scoring and market-quality/Kalman features.
+# Regression coverage includes report rendering, Telegram delivery, sector-relative fundamental scoring, FII/DII history and market-quality/Kalman features.
