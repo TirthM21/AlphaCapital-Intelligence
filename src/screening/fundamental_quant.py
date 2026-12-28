@@ -130,8 +130,12 @@ def extract_fundamental_snapshot(ticker):
         eps_yoy = np.nan
         if len(revenue) >= 5:
             rev_yoy = _pct_change(float(revenue.iloc[-1]), float(revenue.iloc[-5]))
+        elif info.get("revenueGrowth") is not None:
+            rev_yoy = float(info["revenueGrowth"]) * 100
         if len(eps) >= 5:
             eps_yoy = _pct_change(float(eps.iloc[-1]), float(eps.iloc[-5]))
+        elif info.get("earningsQuarterlyGrowth") is not None:
+            eps_yoy = float(info["earningsQuarterlyGrowth"]) * 100
 
         fscore, fscore_n = _fscore(ainc, abal, acf)
         annual_ni = _row(ainc, ["Net Income", "Net Income Common Stockholders"])
