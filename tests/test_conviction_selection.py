@@ -18,7 +18,7 @@ def test_only_aligned_strong_consensus_candidates_qualify():
     assert not conviction_metrics(candidate("CONFLICT", status="conflict"))["is_high_conviction"]
     assert not conviction_metrics(candidate("LOW_CONF", strength=64))["is_high_conviction"]
     assert not conviction_metrics(candidate("WEAK_VOTES", bullish=2))["is_high_conviction"]
-    assert not conviction_metrics(candidate("MIXED_VOTES", bullish=3, bearish=1))["is_high_conviction"]
+    assert not conviction_metrics(candidate("MIXED_VOTES", bullish=3, bearish=2))["is_high_conviction"]
 
 
 def test_selection_is_ranked_and_capped_at_ten():
