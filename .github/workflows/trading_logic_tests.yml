@@ -35,6 +35,8 @@ jobs:
             tests/test_universe_fetcher.py \
             tests/test_signal_regressions.py \
             tests/test_conviction_selection.py \
+            tests/test_fundamental_quant.py \
+            tests/test_market_quality.py \
             tests/test_strategy_logic_regressions.py \
             tests/test_signal_direction_consistency.py \
             tests/test_quant_research.py \
