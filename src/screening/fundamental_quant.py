@@ -84,8 +84,8 @@ def _fscore(financials, balance, cashflow):
     if len(current_assets) >= 2 and len(current_liab) >= 2:
         signals.append(int(_safe_div(current_assets.iloc[-1], current_liab.iloc[-1]) > _safe_div(current_assets.iloc[-2], current_liab.iloc[-2])))
     if len(gross_profit) >= 2 and len(revenue) >= 2 and len(assets) >= 2:
-        gp_a_now = _safe_div(_safe_div(gross_profit.iloc[-1], revenue.iloc[-1]), assets.iloc[-1])
-        gp_a_prev = _safe_div(_safe_div(gross_profit.iloc[-2], revenue.iloc[-2]), assets.iloc[-2])
+        gp_a_now = _safe_div(gross_profit.iloc[-1], assets.iloc[-1])
+        gp_a_prev = _safe_div(gross_profit.iloc[-2], assets.iloc[-2])
         signals.append(int(gp_a_now > gp_a_prev))
     if len(shares) >= 2:
         signals.append(int(shares.iloc[-1] <= shares.iloc[-2]))
