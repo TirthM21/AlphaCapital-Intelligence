@@ -12,9 +12,10 @@ def test_generate_report_creates_pdf_text_and_full_json(tmp_path, monkeypatch):
     sample = [
         {
             "ticker": "RELIANCE.NS", "price": 1450.25, "date": "2026-12-26",
-            "signals": ["Momentum confirmation", "Volume expansion"],
-            "combined_bias": "bullish", "quant_rank_score": 82.5,
-            "rsi": 61.2, "forecast_strength": 72,
+            "signals": ["Bullish MACD Cross", "Golden Cross", "Volume Breakout (>2x)"],
+            "combined_bias": "bullish", "bias_status": "aligned",
+            "bullish_score": 4, "bearish_score": 0,
+            "rsi": 61.2, "forecast_strength": 82,
         },
         {
             "ticker": "TCS.NS", "price": 3100.0, "date": "2026-12-26",
@@ -36,9 +37,9 @@ def test_generate_report_creates_pdf_text_and_full_json(tmp_path, monkeypatch):
     assert len(text_files) == 1
     assert len(json_files) == 1
     text_report = text_files[0].read_text(encoding="utf-8")
-    assert "FULL UNIVERSE" in text_report
+    assert "FULL UNIVERSE DATA" in text_report
     assert "RELIANCE.NS" in text_report
-    assert "INFY.NS" in text_report
+    assert "INFY.NS" not in text_report
     raw = json.loads(json_files[0].read_text(encoding="utf-8"))
     assert len(raw) == 3
 
