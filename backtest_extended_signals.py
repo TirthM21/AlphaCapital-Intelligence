@@ -19,6 +19,7 @@ import pandas as pd
 from src.analysis.backtest_engine import calculate_returns, format_performance_summary
 from src.data.universe_fetcher import StockUniverseFetcher
 from src.screening.extended_signals import score_extended_signals
+from src.screening.conviction import conviction_metrics, select_top_conviction_picks
 from src.screening.piped_scanners import run_piped_scan
 
 logging.basicConfig(
@@ -120,6 +121,13 @@ def build_entry(ticker: str, hist_df: pd.DataFrame, sig: Dict, perf: Dict[str, f
         ),
         'is_bullish': is_bullish and not is_bearish,
         'is_bearish': is_bearish and not is_bullish,
+        'combined_bias': sig.get('combined_bias'),
+        'bias_status': sig.get('bias_status'),
+        'forecast_strength': sig.get('forecast_strength', 0),
+        'conviction_score': sig.get('conviction_score', 0),
+        'directional_consensus': sig.get('directional_consensus', 0),
+        'directional_votes': sig.get('directional_votes', 0),
+        'conviction_reason': sig.get('conviction_reason', ''),
     }
     entry.update(perf)
     return entry
@@ -170,6 +178,10 @@ def backtest_extended(tickers, days_ago=30, forward_periods=None, cached_only: b
             sig = score_extended_signals(ticker, hist_df)
             if sig.get('error') or not sig.get('signals'):
                 return None
+            conviction = conviction_metrics(sig)
+            if not conviction['is_high_conviction']:
+                return None
+            sig.update(conviction)
 
             perf = calculate_returns(df, idx_signal, forward_periods)
             base_entry = build_entry(ticker, hist_df, sig, perf)
@@ -216,7 +228,19 @@ def backtest_extended(tickers, days_ago=30, forward_periods=None, cached_only: b
             for pipe_label, pipe_entry in res['pipe_entries']:
                 pipe_results[pipe_label].append(pipe_entry)
 
-    return results, bullish_results, bearish_results, strategy_results, pipe_results
+    picks = select_top_conviction_picks(results)
+    selected_tickers = {row['ticker'] for row in picks}
+    bullish_results = [row for row in picks if row.get('is_bullish')]
+    bearish_results = [row for row in picks if row.get('is_bearish')]
+    strategy_results = {
+        label: [row for row in rows if row.get('ticker') in selected_tickers]
+        for label, rows in strategy_results.items()
+    }
+    pipe_results = {
+        label: [row for row in rows if row.get('ticker') in selected_tickers]
+        for label, rows in pipe_results.items()
+    }
+    return picks, bullish_results, bearish_results, strategy_results, pipe_results
 
 
 def generate_summary(results, label, periods):
@@ -295,9 +319,9 @@ def main():
         args.cached_only,
     )
 
-    print(generate_summary(all_results, "ALL EXTENDED SIGNAL SNAPSHOTS", forward_periods))
-    print(generate_summary(bullish, "BULLISH SETUPS ONLY", forward_periods))
-    print(generate_summary(bearish, "BEARISH / AVOID SETUPS ONLY", forward_periods))
+    print(generate_summary(all_results, "TOP HIGH-CONVICTION PICKS ONLY", forward_periods))
+    print(generate_summary(bullish, "TOP BULLISH PICKS", forward_periods))
+    print(generate_summary(bearish, "TOP BEARISH / AVOID PICKS", forward_periods))
     print(generate_strategy_summary(strategy_results, forward_periods))
     print(generate_strategy_summary(pipe_results, forward_periods))
 
