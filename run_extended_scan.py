@@ -492,13 +492,15 @@ def main():
 
     # --- END OPTIMIZED BATCH PROCESSING ---
             
+    priority = select_top_conviction_picks(assign_cross_sectional_ranks(results))
+    logger.info("Selected %s high-conviction picks from %s scanned records.", len(priority), len(results))
     pdf_path = generate_report(results, title)
     
     if args.backtest and results:
         print("\n" + "="*80)
         print("HISTORIC BACKTEST RESULTS (Signals from 30 days ago)")
         print("="*80)
-        print(format_performance_summary([r for r in results if r.get("signals")]))
+        print(format_performance_summary(priority))
 
     # Send the PDF even when the scan produces zero signals.
     telegram = TelegramNotifier()
