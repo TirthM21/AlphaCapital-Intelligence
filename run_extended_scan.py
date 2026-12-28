@@ -193,6 +193,7 @@ def generate_report(results: list, title: str):
     ]))
     story += [
         kpi,
+        Paragraph(escape(flow_text), styles["BodyPlain"]),
         Paragraph("The takeaway", styles["SectionPlain"]),
         Paragraph(
             f"This scan checked <b>{len(results):,} stocks</b>. "
