@@ -172,6 +172,13 @@ def generate_report(results: list, title: str):
         Paragraph(f"Prepared {now.strftime('%d %B %Y, %H:%M IST')}  |  Prices shown in INR where available", styles["Sub"]),
         Spacer(1, 6*mm),
     ]
+    flow_context = next((r.get("institutional_flow") for r in results if r.get("institutional_flow")), None)
+    flow_text = "NSE FII/DII flow context unavailable for this run."
+    if flow_context and flow_context.get("available"):
+        flow_text = "NSE cash-market flows (" + str(flow_context.get("data_date", "date unavailable")) + "): " + "; ".join(
+            f"{row.get('category')}: net INR {float(row.get('net_value_cr', 0)):,.0f} crore"
+            for row in flow_context.get("latest", [])
+        ) + ". Market-wide context only, not stock-level institutional trades."
     kpi = Table([[
         Paragraph(f"<b>{len(results):,}</b><br/><font size='7'>Stocks checked</font>", styles["BodyPlain"]),
         Paragraph(f"<b>{len(signalled):,}</b><br/><font size='7'>Matched a rule</font>", styles["BodyPlain"]),
