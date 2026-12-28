@@ -134,6 +134,12 @@ def extract_fundamental_snapshot(ticker):
             eps_yoy = _pct_change(float(eps.iloc[-1]), float(eps.iloc[-5]))
 
         fscore, fscore_n = _fscore(ainc, abal, acf)
+        annual_ni = _row(ainc, ["Net Income", "Net Income Common Stockholders"])
+        annual_cfo = _row(acf, ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"])
+        annual_assets = _row(abal, ["Total Assets"])
+        accrual_quality = np.nan
+        if len(annual_ni) and len(annual_cfo) and len(annual_assets):
+            accrual_quality = -_safe_div(float(annual_ni.iloc[-1]) - float(annual_cfo.iloc[-1]), float(annual_assets.iloc[-1]))
         sector = str(info.get("sector") or "Unknown")
         financial = any(x in sector.lower() for x in ["financial", "bank", "insurance"])
         market_cap = info.get("marketCap")
@@ -154,7 +160,7 @@ def extract_fundamental_snapshot(ticker):
             "quarterly_revenue_yoy": rev_yoy, "quarterly_eps_yoy": eps_yoy,
             "operating_margin": _safe_div(op_now, rev_now) * 100 if np.isfinite(rev_now) else np.nan,
             "gross_margin": _safe_div(gp_now, rev_now) * 100 if np.isfinite(rev_now) else np.nan,
-            "cfo_to_net_income": _safe_div(cfo_now, ni_now),
+            "cfo_to_net_income": _safe_div(cfo_now, ni_now),\n            "accrual_quality": accrual_quality,
             "free_cash_flow": cfo_now - capex_now if np.isfinite(cfo_now) and np.isfinite(capex_now) else np.nan,
             "debt_to_equity": _safe_div(debt_now, equity_now) if not financial else np.nan,
             "current_ratio": _safe_div(ca_now, cl_now) if not financial else np.nan,
@@ -181,7 +187,7 @@ def score_fundamental_universe(rows):
     if df.empty:
         return df
     score_cols = {
-        "profitability": [("gross_margin", True), ("operating_margin", True), ("cfo_to_net_income", True)],
+        "profitability": [("gross_margin", True), ("operating_margin", True), ("cfo_to_net_income", True), ("accrual_quality", True)],
         "growth": [("quarterly_revenue_yoy", True), ("quarterly_eps_yoy", True)],
         "safety": [("debt_to_equity", False), ("current_ratio", True), ("asset_growth", False), ("shares_change", False)],
         "value": [("pe", False), ("pb", False), ("ev_ebitda", False), ("dividend_yield", True)],
