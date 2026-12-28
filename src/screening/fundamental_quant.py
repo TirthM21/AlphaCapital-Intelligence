@@ -208,7 +208,18 @@ def score_fundamental_universe(rows):
             if col in {"pe", "pb", "ev_ebitda"}:
                 valid = valid.where(valid > 0)
             rank_col = f"{col}_pct"
-            df[rank_col] = _percentile(valid, higher)
+            global_rank = _percentile(valid, higher)
+            if "sector" in df.columns:
+                sector_rank = pd.Series(np.nan, index=df.index, dtype=float)
+                for _, indices in df.groupby("sector", dropna=False).groups.items():
+                    sector_values = valid.loc[indices]
+                    if sector_values.notna().sum() >= 5:
+                        sector_rank.loc[indices] = _percentile(sector_values, higher)
+                    else:
+                        sector_rank.loc[indices] = global_rank.loc[indices]
+                df[rank_col] = sector_rank
+            else:
+                df[rank_col] = global_rank
             component_cols.append(rank_col)
         df[group + "_score"] = df[component_cols].mean(axis=1, skipna=True) * 100 if component_cols else np.nan
         df[group + "_coverage"] = df[component_cols].notna().sum(axis=1) if component_cols else 0
