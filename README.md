@@ -511,6 +511,57 @@ python run_advanced_backtest.py --days 365 --nifty
 | `scipy` | Statistical regression (Alpha/Beta) |
 | `requests` | NSE API + Telegram |
 
+
+---
+
+## 📚 Quantitative Research Reading List & Future Research
+
+This section records institutional and academic research identified for future evaluation. **The papers below are references, not a statement that their methods, factor weights, or portfolio constructions have been implemented in this repository.** Existing strategies and the Minervini SEPA® methodology are unchanged by this documentation.
+
+### Institutional quantitative research
+
+| Institution | Research | Relevance to future research |
+|---|---|---|
+| AQR | [Portfolio Construction Matters: A Simple Example Using Value and Momentum Themes](https://www.aqr.com/Insights/Research/Journal-Article/Portfolio-Construction-Matters-A-Simple-Example-Using-Value-and-Momentum-Themes) | Compare combining factor scores at stock level with combining separately constructed factor portfolios. |
+| AQR | [Factor Momentum Everywhere](https://www.aqr.com/Insights/Research/Journal-Article/Factor-Momentum-Everywhere) | Study persistence in factor returns and dynamic factor allocation. |
+| AQR | [Value and Momentum Everywhere](https://www.aqr.com/Insights/Research/Journal-Article/Value-and-Momentum-Everywhere) | Examine diversification between value and momentum. |
+| AQR | [How Do Factor Premia Vary Over Time?](https://www.aqr.com/Insights/Research/Journal-Article/How-Do-Factor-Premia-Vary-Over-Time) | Evaluate factor-premium stability and time variation. |
+| AQR | [Momentum-Managed Equity Factors](https://www.aqr.com/Insights/Research/Journal-Article/Momentum-Managed-Equity-Factors) | Investigate factor timing as a separate overlay. |
+| Research Affiliates | [Finding Smart Beta in the Factor Zoo](https://www.researchaffiliates.com/publications/articles) | Establish a disciplined standard for selecting and validating factors. |
+| Research Affiliates | [Fundamental Indexing research](https://www.researchaffiliates.com/strategies/fundamental-index) | Examine fundamental weighting using company financial characteristics. |
+| MSCI | [How Can Factors Be Combined?](https://www.msci.com/research-and-insights) | Compare bottom-up and top-down multi-factor construction. |
+| MSCI | [Foundations of Factor Investing](https://www.msci.com/research-and-insights) | Reference for factor definitions and implementation. |
+| MSCI | [Quality Time: Understanding Factor Investing](https://www.msci.com/research-and-insights) | Study quality descriptors including profitability, leverage and earnings variability. |
+| MSCI | [Efficient Multi-Factor Indexing](https://www.msci.com/research-and-insights) | Examine risk-constrained multi-factor portfolio construction. |
+| Man Group / Man AHL | [Man Institute research](https://www.man.com/maninstitute) | Research trend horizons, systematic signals and portfolio construction. |
+| Two Sigma | [Research](https://www.twosigma.com/articles/) | Explore machine learning, macroeconomic context and systematic portfolio research. |
+| S&P Dow Jones Indices | [Factor research](https://www.spglobal.com/spdji/en/research-insights/) | Review factor-index construction and evidence relevant to Indian equities. |
+
+### Foundational academic research
+
+| Research | Topic | Potential application |
+|---|---|---|
+| Piotroski (2000), [Value Investing: The Use of Historical Financial Statement Information to Separate Winners from Losers](https://www.ivey.uwo.ca/media/3775523/value_investing_the_use_of_historical_financial_statement_information.pdf) | Financial-statement strength / F-score | Fundamental quality and financial-strength signals. |
+| Sloan (1996), [Do Stock Prices Fully Reflect Information in Accruals and Cash Flows About Future Earnings?](https://www.cuhk.edu.hk/acy2/workshop/June2009Wasley/1996TAR%29.pdf) | Accruals and earnings quality | Cash-flow versus accounting-earnings quality. |
+| Novy-Marx (2013), [The Other Side of Value: The Gross Profitability Premium](https://www.nber.org/papers/w15940) | Gross profitability | Profitability factor definition. |
+| Fama & French (2015), [A Five-Factor Asset Pricing Model](https://doi.org/10.1016/j.jfineco.2014.10.010) | Market, size, value, profitability and investment | Factor-model benchmark. |
+| Daniel & Moskowitz (2016), [Momentum Crashes](https://www.nber.org/papers/w20439) | Momentum risk and crash behaviour | Momentum drawdown and regime-risk analysis. |
+| DeMiguel, Garlappi & Uppal (2009), [Optimal Versus Naive Diversification: How Inefficient Is the 1/N Portfolio Strategy?](https://doi.org/10.1093/rfs/hhm075) | Portfolio weighting and estimation error | Equal-weighted benchmark against optimised allocations. |
+| Bailey & López de Prado (2014), [The Deflated Sharpe Ratio](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2460551) | Multiple testing and selection bias | More conservative evaluation of backtested strategies. |
+| Bailey et al. (2015), [The Probability of Backtest Overfitting](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2326253) | Backtest overfitting | Robustness checks when comparing many strategies. |
+
+### Research principles before changing strategy weights
+
+1. Treat published factor definitions and portfolio constructions as hypotheses to reproduce and test, not as automatically optimal settings for NSE stocks.
+2. Compare equal-weighted factor combinations, paper-defined constructions and empirically estimated weights.
+3. Separate stock-level factor scoring, factor combination and portfolio-level risk optimisation.
+4. Compare monthly, quarterly and semi-annual rebalancing with realistic turnover and transaction-cost assumptions.
+5. Use point-in-time financial statements and historical universe constituents wherever possible; current or revised financial data can introduce look-ahead and survivorship bias.
+6. Use walk-forward or other robust out-of-sample evaluation, and account for multiple testing and backtest overfitting.
+7. Report results by market regime, sector and liquidity bucket, not only aggregate returns.
+
+**Implementation status:** This is a research roadmap only. No factor weights, strategy frequencies, signal logic or Minervini methodology are changed by adding this README section. Research findings must be independently reproduced on the Indian-equity universe before being adopted.
+
 ---
 
 ## 🛡️ Disclaimer
