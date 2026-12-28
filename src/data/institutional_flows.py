@@ -70,9 +70,8 @@ def fetch_fii_dii_context(history_path="data/market_context/fii_dii_history.csv"
     for category in ("FII/FPI", "DII"):
         matched = [
             r for r in history
-            if ("DII" in r["category"]) if category == "DII"
-        ] if category == "DII" else [
-            r for r in history if "FII" in r["category"] or "FPI" in r["category"]
+            if ("DII" in r["category"] if category == "DII"
+                else ("FII" in r["category"] or "FPI" in r["category"]))
         ]
         dates = sorted({r["date"] for r in matched})
         if dates:
