@@ -177,10 +177,18 @@ def generate_report(results: list, title: str):
     flow_context = next((r.get("institutional_flow") for r in results if r.get("institutional_flow")), None)
     flow_text = "NSE FII/DII flow context unavailable for this run."
     if flow_context and flow_context.get("available"):
-        flow_text = "NSE cash-market flows (" + str(flow_context.get("data_date", "date unavailable")) + "): " + "; ".join(
+        latest_text = "; ".join(
             f"{row.get('category')}: net INR {float(row.get('net_value_cr', 0)):,.0f} crore"
             for row in flow_context.get("latest", [])
-        ) + ". Market-wide context only, not stock-level institutional trades."
+        )
+        rolling_text = "; ".join(
+            f"{category} five-session net INR {float(values.get('five_session_net_cr', 0)):,.0f} crore"
+            for category, values in flow_context.get("rolling", {}).items()
+        )
+        flow_text = "NSE cash-market flows (" + str(flow_context.get("data_date", "date unavailable")) + "): " + latest_text
+        if rolling_text:
+            flow_text += ". " + rolling_text
+        flow_text += ". Market-wide context only, not stock-level institutional trades."
     kpi = Table([[
         Paragraph(f"<b>{len(results):,}</b><br/><font size='7'>Stocks checked</font>", styles["BodyPlain"]),
         Paragraph(f"<b>{len(signalled):,}</b><br/><font size='7'>Matched a rule</font>", styles["BodyPlain"]),
