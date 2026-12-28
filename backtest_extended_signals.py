@@ -20,7 +20,7 @@ from src.analysis.backtest_engine import calculate_returns, format_performance_s
 from src.data.universe_fetcher import StockUniverseFetcher
 from src.screening.extended_signals import score_extended_signals
 from src.screening.conviction import conviction_metrics, select_top_conviction_picks
-from src.screening.piped_scanners import run_piped_scan
+from src.screening.piped_scanners import run_piped_scan\nfrom src.screening.market_quality import calculate_market_quality
 
 logging.basicConfig(
     level=logging.INFO,
@@ -178,6 +178,8 @@ def backtest_extended(tickers, days_ago=30, forward_periods=None, cached_only: b
             sig = score_extended_signals(ticker, hist_df)
             if sig.get('error') or not sig.get('signals'):
                 return None
+            direction = str(sig.get("combined_bias", "neutral")).lower()
+            sig.update(calculate_market_quality(hist_df, direction))
             conviction = conviction_metrics(sig)
             if not conviction['is_high_conviction']:
                 return None
