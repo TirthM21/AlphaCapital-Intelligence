@@ -512,6 +512,141 @@ python run_advanced_backtest.py --days 365 --nifty
 | `requests` | NSE API + Telegram |
 
 
+
+---
+
+## 🆕 Recent Implemented Enhancements (December 2026)
+
+This section documents code that is present in the repository. It distinguishes implemented functionality from research ideas that have not yet been adopted.
+
+### 1. High-Conviction Signal Selection
+
+**Files:** `src/screening/conviction.py`, `run_extended_scan.py`, `backtest_extended_signals.py`
+
+The daily extended scanner and extended-signal historical backtester now use a shared high-conviction selector. It filters the larger signal universe to a maximum of **10 ranked candidates**.
+
+A candidate must satisfy all of the following:
+
+| Filter | Implemented threshold |
+|---|---:|
+| Combined directional bias | Bullish or bearish |
+| Bias status | Aligned |
+| Directional votes | At least 3 |
+| Directional consensus | At least 75% |
+| Forecast strength | At least 65/100 |
+| Directional score | Must agree with the combined bias |
+| Maximum selected candidates | 10 |
+
+The ranking score is a transparent heuristic, **not a probability of success**:
+
+| Component | Weight |
+|---|---:|
+| Forecast strength | 35% |
+| Directional consensus | 25% |
+| Kalman directional score | 15% |
+| Volume-pressure score | 15% |
+| Liquidity score | 10% |
+
+The selector records the conviction score, directional consensus, vote count and a human-readable eligibility reason. The live report/Telegram signal list is restricted to the selected high-conviction candidates; the underlying scan report retains broader scan diagnostics. The backtester applies the same selector so that historical candidate selection is consistent with the live screening rules.
+
+### 2. Liquidity, Volume Pressure and Kalman Trend Features
+
+**File:** `src/screening/market_quality.py`
+
+The market-quality module adds features calculated from the OHLCV history available at the evaluation date:
+
+- 20-session average traded value and 60-session median traded value.
+- 20-session relative volume.
+- Up-volume / down-volume ratio.
+- Amihud-style illiquidity measure.
+- Two-state local-linear-trend Kalman filter on log prices.
+- Kalman trend slope in basis points per day and latest innovation z-score.
+- Direction-aligned volume-pressure, Kalman and liquidity scores.
+- Market-quality eligibility flag.
+
+**Liquidity eligibility floor:** average traded value of ₹2 crore per day over the latest 20 observations. The feature function requires sufficient recent observations before calculating the complete feature set. These measures are screening features, not guarantees of execution liquidity or market impact.
+
+The extended scanner attaches these features to analysed stocks. The extended-signal backtester calculates them using the historical slice ending on the signal date, avoiding use of later bars for these features.
+
+### 3. NSE FII/FPI and DII Market-Wide Flow Context
+
+**File:** `src/data/institutional_flows.py`
+
+The scanner now attempts to retrieve daily cash-market FII/FPI and DII activity from the NSE endpoint and maintain a local history at:
+
+`data/market_context/fii_dii_history.csv`
+
+The context includes the latest available date, category-level buy/sell/net values, and rolling five-session net flow totals when the source data can be parsed. The daily workflow attempts to persist changes to this CSV in the repository.
+
+**Important interpretation:** these are market-wide cash-market flows. They are not stock-specific institutional ownership changes, delivery data, or proof that an institution bought a particular scanned stock. If the NSE endpoint is unavailable or returns an unexpected payload, the module reports the context as unavailable rather than treating missing data as zero.
+
+### 4. Quarterly Fundamental Quant Screen
+
+**Files:** `src/screening/fundamental_quant.py`, `run_quarterly_fundamentals.py`, `docs/FUNDAMENTAL_QUANT_RESEARCH.md`
+
+A separate cross-sectional fundamental ranking workflow has been added. It defaults to the **NIFTY 500** universe and can also be run manually for another supported index.
+
+#### Fundamental dimensions
+
+| Dimension | Inputs currently used |
+|---|---|
+| Profitability (25%) | Gross profit / assets, gross margin, operating margin, CFO / net income, accrual quality |
+| Growth (25%) | Quarterly revenue YoY and EPS YoY |
+| Financial safety (20%) | Debt/equity, current ratio, asset growth and share-count change |
+| Value (15%) | P/E, P/B, EV/EBITDA and dividend yield |
+| Fundamental strength (15%) | Piotroski-inspired nine-signal F-score |
+
+Each input is converted to a cross-sectional percentile rank. Where a sector has at least five valid observations, sector-relative ranks are used; smaller groups fall back to the overall universe rank. Negative valuation multiples are excluded from the positive-multiple value ranking.
+
+Missing metrics remain missing and are excluded from the relevant row's score denominator. A stock must have at least **55% weighted component coverage** to remain in the ranked output. The composite weights above are the current implemented research heuristics; they are **not claimed to be optimal or prescribed by the cited papers**.
+
+The nine-signal F-score is Piotroski-inspired and uses available annual statement data for profitability, cash flow, accrual/cash-flow quality, leverage, liquidity, gross profitability, asset turnover and share dilution. Missing signals are excluded from its available-signal denominator. It is not represented as an exact reproduction of the original paper's data definitions.
+
+For banks and insurers, the current implementation avoids applying industrial debt-to-equity and current-ratio measures. It does not yet implement a complete bank- or insurer-specific fundamental scorecard.
+
+#### Data, outputs and automation
+
+- Data provider: Yahoo Finance through `yfinance`, using annual and quarterly statements plus company metadata.
+- Default universe: NIFTY 500.
+- Parallel statement retrieval with configurable worker count.
+- Output files: timestamped PDF, CSV and JSON under `data/reports/fundamentals/`.
+- PDF: methodology, ranked top 30 and research/data limitations.
+- Telegram: top-10 text summary and PDF document, when credentials are configured and the Telegram API accepts the requests.
+- GitHub Actions workflow: `.github/workflows/quarterly_fundamentals.yml`.
+- Scheduled run: 15 February, May, August and November at 12:00 UTC (17:30 IST); manual dispatch supports an index input.
+- Workflow artifacts: PDF, CSV and JSON, retained for 90 days.
+
+**Data limitation:** Yahoo Finance statements and current company metadata are not a guaranteed point-in-time historical filings database. This screen is a quarterly research ranking, not a survivorship-bias-free historical portfolio backtest. Statement coverage and line-item definitions can vary across issuers. Archive snapshots and validate reported filings before relying on the rankings.
+
+### 5. Extended-Scan Telegram and Report Delivery
+
+**Files:** `run_extended_scan.py`, `src/notifications/telegram_notifier.py`, `.github/workflows/extended_scan.yml`
+
+The extended scan generates a PDF report and passes the report path to the Telegram notifier. When a PDF exists, the notifier sends the document with a generated-time caption rather than replacing the report with a short text-only list. The notifier also has a text fallback if a PDF is unavailable and supports standalone document delivery for the quarterly fundamental report.
+
+Telegram credentials are read from `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`; credentials should be stored as GitHub Actions secrets and must not be committed to the repository.
+
+The daily workflow attempts to persist the NSE FII/DII history CSV and uploads scan report artifacts (TXT, JSON and PDF) with 14-day retention. A workflow configuration or code path does not itself prove that a scheduled scan completed or that Telegram delivery succeeded; confirm the corresponding Actions run and delivery logs.
+
+### 6. Tests Added for the New Functionality
+
+New test modules include:
+
+- `tests/test_conviction_selection.py` — eligibility gates, consensus and top-pick selection.
+- `tests/test_market_quality.py` — liquidity, volume and Kalman feature calculations.
+- `tests/test_fundamental_quant.py` — fundamental extraction/scoring behaviour and missing-data coverage.
+
+The repository's Trading Logic Tests workflow runs the unit-test suite. A successful test run validates the tested code paths; it does not establish live-market profitability, successful NSE data retrieval on every run, or confirmed Telegram delivery.
+
+### 7. What Has Not Been Changed or Claimed
+
+- The Minervini SEPA® Trend Template and VCP methodology have not been redesigned as part of these additions.
+- The institutional and academic papers in the research section below are references for future evaluation; their proprietary methods have not been copied into the live strategy.
+- The current composite weights are heuristic configuration, not paper-derived optimal weights.
+- No claim is made that the fundamental screen has a validated historical return, Sharpe ratio or drawdown.
+- The market-wide FII/DII data is not interpreted as stock-level institutional activity.
+- No trade execution is performed by the project.
+
 ---
 
 ## 📚 Quantitative Research Reading List & Future Research
