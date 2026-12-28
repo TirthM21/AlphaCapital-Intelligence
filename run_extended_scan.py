@@ -46,6 +46,7 @@ def generate_report(results: list, title: str):
 
     now = datetime.now(ZoneInfo("Asia/Kolkata"))
     results = assign_cross_sectional_ranks(results)
+    priority = select_top_conviction_picks(results)
     report_dir = Path("./data/reports")
     report_dir.mkdir(parents=True, exist_ok=True)
     timestamp = now.strftime("%Y%m%d_%H%M%S")
@@ -210,7 +211,7 @@ def generate_report(results: list, title: str):
             Paragraph(escape(reasons), styles["TablePlain"]),
         ])
     if len(p_rows) == 1:
-        p_rows.append(["No stocks matched the configured rules.", "", "", "", ""])
+        p_rows.append(["No high-conviction picks passed the filters.", "", "", "", ""])
     pt = LongTable(p_rows, colWidths=[25*mm,27*mm,27*mm,24*mm,68*mm], repeatRows=1)
     pt.setStyle(TableStyle([
         ("BACKGROUND",(0,0),(-1,0),colors.HexColor("#243B53")),
@@ -268,7 +269,7 @@ def generate_report(results: list, title: str):
             Paragraph(escape(str(item.get("conviction_reason", "")) + "; " + "; ".join(str(x) for x in item.get("signals",[])[:5])), styles["TablePlain"])
         ])
     if len(detail_rows) == 1:
-        detail_rows.append(["No signal details available.", "", "", ""])
+        detail_rows.append(["No high-conviction candidates.", "", "", ""])
     dt = LongTable(detail_rows, colWidths=[27*mm,18*mm,27*mm,99*mm], repeatRows=1)
     dt.setStyle(TableStyle([
         ("BACKGROUND",(0,0),(-1,0),colors.HexColor("#243B53")),
