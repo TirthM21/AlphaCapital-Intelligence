@@ -126,24 +126,18 @@ def generate_report(results: list, title: str):
         "",
         "STOCKS TO REVIEW",
     ]
-    for item in ordered:
-        if not item.get("signals"):
-            continue
+    for item in priority:
         lines.append(
             f"{item.get('ticker','UNKNOWN')} | Price: INR {number(item.get('price'))} | "
             f"Screening view: {bias_label(item.get('combined_bias'))} | "
-            f"Relative score: {number(item.get('quant_rank_score'),1)}/100"
+            f"Conviction score: {number(item.get('conviction_score'),1)}/100"
         )
         lines.append("  Why it appeared: " + "; ".join(plain_signal(x) for x in item.get("signals", [])[:5]))
-    lines.extend(["", "FULL UNIVERSE COVERAGE | STOCK-BY-STOCK RESULTS"])
-    for item in ordered:
-        status = ("Data/analysis issue: " + str(item.get("error"))) if item.get("error") else (
-            "; ".join(plain_signal(x) for x in item.get("signals", [])[:4]) if item.get("signals") else "No setup matched"
-        )
-        lines.append(
-            f"{item.get('ticker','UNKNOWN')} | INR {number(item.get('price'))} | "
-            f"{bias_label(item.get('combined_bias'))} | {status}"
-        )
+    lines.extend([
+        "", "FULL UNIVERSE DATA",
+        "All scanned stocks—including neutral, weak and rejected signals plus data-quality records—are preserved in the accompanying JSON file.",
+        "This investor summary intentionally displays only the ten strongest high-conviction candidates."
+    ])
     lines.extend([
         "", "IMPORTANT LIMITATIONS",
         "This scan does not establish that a strategy is profitable. A screening match is not a validated forecast.",
@@ -200,21 +194,19 @@ def generate_report(results: list, title: str):
             "A match is a starting point for further research—not a recommendation to buy or sell. "
             "The scanner looks for patterns in market data; it does not assess every factor that can affect a company or its share price.",
             styles["BodyPlain"]),
-        Paragraph("Stocks worth a closer look", styles["SectionPlain"]),
+        Paragraph("Top conviction picks", styles["SectionPlain"]),
         Paragraph(
-            "The list below shows stocks that matched at least one rule. 'Bullish' or 'Bearish' is the direction suggested by the combined screening rules, not a promise of future performance. "
-            "'Relative score' helps order the scan results; it is not a probability.",
+            "Only aligned technical and forecast candidates with at least three directional votes, 75% directional consensus and forecast strength of 65/100 or higher are shown, capped at ten. The conviction score is a ranking heuristic, not a probability.",
             styles["BodyPlain"]),
     ]
-    priority = [r for r in ordered if r.get("signals")]
-    p_rows = [["Stock","Last price (INR)","Screening view","Relative score","Why it appeared"]]
+    p_rows = [["Stock","Last price (INR)","Direction","Conviction score","Why it qualified"]]
     for item in priority:
-        reasons = "; ".join(plain_signal(x) for x in item.get("signals", [])[:3])
+        reasons = str(item.get("conviction_reason", "")) + "; " + "; ".join(plain_signal(x) for x in item.get("signals", [])[:3])
         p_rows.append([
             Paragraph(escape(str(item.get("ticker","UNKNOWN"))), styles["TableBoldPlain"]),
             number(item.get("price")),
             bias_label(item.get("combined_bias")),
-            number(item.get("quant_rank_score"),1),
+            number(item.get("conviction_score"),1),
             Paragraph(escape(reasons), styles["TablePlain"]),
         ])
     if len(p_rows) == 1:
@@ -234,11 +226,11 @@ def generate_report(results: list, title: str):
         Spacer(1, 4*mm),
         Paragraph(f"Data date: {latest_session}. {older_count:,} dated records are older than the latest date found in this scan.", styles["TinyPlain"]),
         PageBreak(),
-        Paragraph("Complete scan results", styles["SectionPlain"]),
-        Paragraph("Every requested stock is included below, including stocks with no matching setup and records affected by data issues.", styles["BodyPlain"])
+        Paragraph("Full-universe research data", styles["SectionPlain"]),
+        Paragraph("The accompanying JSON file preserves every scanned stock. This PDF is deliberately limited to the highest-conviction candidates.", styles["BodyPlain"])
     ]
     u_rows = [["Stock","Last price","Data date","Screening view","Result"]]
-    for item in ordered:
+    for item in priority:
         dt = pd.to_datetime(item.get("date"), errors="coerce")
         status = ("Data/analysis issue: " + str(item.get("error"))) if item.get("error") else (
             "; ".join(plain_signal(x) for x in item.get("signals", [])[:3]) if item.get("signals") else "No setup matched"
@@ -267,13 +259,13 @@ def generate_report(results: list, title: str):
         Paragraph("A note on the numbers", styles["SectionPlain"]),
         Paragraph("The technical details below are included for transparency. You do not need to understand these indicators to read the investor summary.", styles["BodyPlain"])
     ]
-    detail_rows = [["Stock","RSI","Rule strength","All detected signals"]]
+    detail_rows = [["Stock","RSI","Forecast strength","Why it qualified"]]
     for item in priority:
         detail_rows.append([
             Paragraph(escape(str(item.get("ticker","UNKNOWN"))), styles["TableBoldPlain"]),
             number(item.get("rsi"),1),
             number(item.get("forecast_strength"),0),
-            Paragraph(escape("; ".join(str(x) for x in item.get("signals",[]))), styles["TablePlain"])
+            Paragraph(escape(str(item.get("conviction_reason", "")) + "; " + "; ".join(str(x) for x in item.get("signals",[])[:5])), styles["TablePlain"])
         ])
     if len(detail_rows) == 1:
         detail_rows.append(["No signal details available.", "", "", ""])
