@@ -163,7 +163,7 @@ def extract_fundamental_snapshot(ticker):
             "ev_ebitda": ev_ebitda, "dividend_yield": div_yield,
             "quarterly_revenue_yoy": rev_yoy, "quarterly_eps_yoy": eps_yoy,
             "operating_margin": _safe_div(op_now, rev_now) * 100 if np.isfinite(rev_now) else np.nan,
-            "gross_margin": _safe_div(gp_now, rev_now) * 100 if np.isfinite(rev_now) else np.nan,
+            "gross_margin": _safe_div(gp_now, rev_now) * 100 if np.isfinite(rev_now) else np.nan,\n            "gross_profit_to_assets": _safe_div(gp_now, asset_now),
             "cfo_to_net_income": _safe_div(cfo_now, ni_now),
             "accrual_quality": accrual_quality,
             "free_cash_flow": cfo_now - capex_now if np.isfinite(cfo_now) and np.isfinite(capex_now) else np.nan,
@@ -192,7 +192,7 @@ def score_fundamental_universe(rows):
     if df.empty:
         return df
     score_cols = {
-        "profitability": [("gross_margin", True), ("operating_margin", True), ("cfo_to_net_income", True), ("accrual_quality", True)],
+        "profitability": [("gross_profit_to_assets", True), ("gross_margin", True), ("operating_margin", True), ("cfo_to_net_income", True), ("accrual_quality", True)],
         "growth": [("quarterly_revenue_yoy", True), ("quarterly_eps_yoy", True)],
         "safety": [("debt_to_equity", False), ("current_ratio", True), ("asset_growth", False), ("shares_change", False)],
         "value": [("pe", False), ("pb", False), ("ev_ebitda", False), ("dividend_yield", True)],
