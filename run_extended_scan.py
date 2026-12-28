@@ -21,7 +21,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 from src.data.universe_fetcher import StockUniverseFetcher
 from src.screening.extended_signals import score_extended_signals
 from src.screening.quant_research import assign_cross_sectional_ranks, latest_factor_snapshot
-from src.screening.piped_scanners import run_piped_scan
+from src.screening.piped_scanners import run_piped_scan\nfrom src.screening.market_quality import calculate_market_quality\nfrom src.screening.conviction import select_top_conviction_picks
 from src.notifications.telegram_notifier import TelegramNotifier
 from src.analysis.backtest_engine import calculate_returns, format_performance_summary
 from src.data.market_cache import MarketDataCache
@@ -439,6 +439,8 @@ def main():
                 res = run_piped_scan(ticker, df, args.pipe)
             else:
                 res = score_extended_signals(ticker, df)
+            direction = str(res.get("combined_bias", "neutral")).lower()
+            res.update(calculate_market_quality(df, direction))
             res.setdefault("quant_factors", latest_factor_snapshot(df))
             # Store the actual last bar for every successfully analysed ticker.
             res["date"] = df.index[-1]
