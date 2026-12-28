@@ -26,6 +26,7 @@ from src.notifications.telegram_notifier import TelegramNotifier
 from src.analysis.backtest_engine import calculate_returns, format_performance_summary
 from src.data.market_cache import MarketDataCache
 from src.data.fetcher import YahooFinanceFetcher
+from src.data.institutional_flows import fetch_fii_dii_context
 
 logging.basicConfig(
     level=logging.INFO,
@@ -487,6 +488,9 @@ def main():
 
     # --- END OPTIMIZED BATCH PROCESSING ---
             
+    institutional_context = fetch_fii_dii_context()
+    for item in results:
+        item['institutional_flow'] = institutional_context
     priority = select_top_conviction_picks(assign_cross_sectional_ranks(results))
     logger.info("Selected %s high-conviction picks from %s scanned records.", len(priority), len(results))
     pdf_path = generate_report(results, title)
@@ -500,7 +504,7 @@ def main():
     # Send the PDF even when the scan produces zero signals.
     telegram = TelegramNotifier()
     telegram.send_signals(
-        [r for r in results if r.get("signals")],
+        priority,
         title,
         pdf_path=pdf_path,
     )
