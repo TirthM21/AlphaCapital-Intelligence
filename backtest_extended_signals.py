@@ -128,6 +128,15 @@ def build_entry(ticker: str, hist_df: pd.DataFrame, sig: Dict, perf: Dict[str, f
         'directional_consensus': sig.get('directional_consensus', 0),
         'directional_votes': sig.get('directional_votes', 0),
         'conviction_reason': sig.get('conviction_reason', ''),
+        'avg_turnover_20d_inr': sig.get('avg_turnover_20d_inr'),
+        'relative_volume_20d': sig.get('relative_volume_20d'),
+        'up_down_volume_ratio_20d': sig.get('up_down_volume_ratio_20d'),
+        'amihud_illiquidity_20d': sig.get('amihud_illiquidity_20d'),
+        'kalman_trend_bps_per_day': sig.get('kalman_trend_bps_per_day'),
+        'kalman_innovation_z': sig.get('kalman_innovation_z'),
+        'liquidity_score': sig.get('liquidity_score'),
+        'volume_pressure_score': sig.get('volume_pressure_score'),
+        'kalman_directional_score': sig.get('kalman_directional_score'),
     }
     entry.update(perf)
     return entry
