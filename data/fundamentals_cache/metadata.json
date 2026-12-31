@@ -5852,8 +5852,8 @@
     "in_earnings_season": true
   },
   "SCPL.NS": {
-    "last_updated": "2026-08-13T13:27:13.369256",
-    "in_earnings_season": true
+    "last_updated": "2026-12-31T19:56:13.826106",
+    "in_earnings_season": false
   },
   "SIGIND.NS": {
     "last_updated": "2026-08-13T13:28:27.394313",
@@ -5916,7 +5916,7 @@
     "in_earnings_season": false
   },
   "DOLPHIN.NS": {
-    "last_updated": "2026-08-20T12:45:27.304352",
+    "last_updated": "2026-12-31T19:34:17.656374",
     "in_earnings_season": false
   },
   "KOTARISUG.NS": {
@@ -6833,6 +6833,26 @@
   },
   "SRD.NS": {
     "last_updated": "2026-12-24T18:46:18.813871",
+    "in_earnings_season": false
+  },
+  "ASALCBR.NS": {
+    "last_updated": "2026-12-31T19:27:39.599843",
+    "in_earnings_season": false
+  },
+  "INA.NS": {
+    "last_updated": "2026-12-31T19:40:39.779376",
+    "in_earnings_season": false
+  },
+  "PNGSREVA.NS": {
+    "last_updated": "2026-12-31T19:52:13.783638",
+    "in_earnings_season": false
+  },
+  "RELIABLE.NS": {
+    "last_updated": "2026-12-31T19:54:04.952808",
+    "in_earnings_season": false
+  },
+  "VMSTMT.NS": {
+    "last_updated": "2026-12-31T20:04:16.774554",
     "in_earnings_season": false
   }
 }
