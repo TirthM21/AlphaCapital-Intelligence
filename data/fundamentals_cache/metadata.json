@@ -920,8 +920,8 @@
     "in_earnings_season": true
   },
   "DLINKINDIA.NS": {
-    "last_updated": "2026-08-14T13:01:54.953747",
-    "in_earnings_season": true
+    "last_updated": "2027-01-01T19:30:35.006993",
+    "in_earnings_season": false
   },
   "DMART.NS": {
     "last_updated": "2026-11-11T19:18:30.824712",
@@ -1488,8 +1488,8 @@
     "in_earnings_season": true
   },
   "HIRECT.NS": {
-    "last_updated": "2026-08-14T13:07:26.978786",
-    "in_earnings_season": true
+    "last_updated": "2027-01-01T19:36:04.012638",
+    "in_earnings_season": false
   },
   "HITECH.NS": {
     "last_updated": "2026-11-09T22:07:10.705866",
@@ -6853,6 +6853,10 @@
   },
   "VMSTMT.NS": {
     "last_updated": "2026-12-31T20:04:16.774554",
+    "in_earnings_season": false
+  },
+  "DNAMEDIA.NS": {
+    "last_updated": "2027-01-01T19:30:38.106902",
     "in_earnings_season": false
   }
 }
